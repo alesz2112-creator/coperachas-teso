@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#c99a3d"><meta name="description" content="Control offline de aportaciones COPERACHAS TESO">
+<link rel="manifest" href="manifest.webmanifest">
+<title>COPERACHAS TESO</title>
+<style>
+:root{--gold:#c99a3d;--gold2:#a97820;--navy:#182943;--cream:#faf7f0;--paper:#fffdf9;--muted:#68778d;--line:#eadfc9;--green:#24734b;--red:#a64040}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--navy);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--navy);color:white;padding:18px max(18px,calc((100% - 1100px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{font-size:22px;font-weight:850;letter-spacing:.4px}.sub{font-size:12px;color:#e8d4a9;margin-top:3px}.offline{font-size:12px;border:1px solid #8ba0b7;border-radius:20px;padding:7px 11px}
+main{max-width:1100px;margin:22px auto;padding:0 16px}.tabs{display:flex;gap:8px;overflow:auto;padding:4px 0 14px}
+.tab{border:1px solid var(--line);background:var(--paper);color:var(--navy);padding:11px 16px;border-radius:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+.tab.active{background:var(--gold);border-color:var(--gold);color:#fff}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}.card{background:var(--paper);border:1px solid var(--line);border-radius:17px;padding:18px;box-shadow:0 3px 14px #382a1208}
+h1{font-size:22px;margin:0 0 5px}h2{font-size:17px;margin:0 0 14px}.muted{color:var(--muted);font-size:13px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.stat{background:#f4eee2;border-radius:13px;padding:13px}.stat small{display:block;color:var(--muted);font-size:12px}.stat strong{font-size:21px;display:block;margin-top:4px}
+label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}input,select,textarea{width:100%;border:1px solid #d9dce2;border-radius:10px;padding:11px 12px;background:white;color:var(--navy);font:inherit}input:focus,select:focus,textarea:focus{outline:2px solid #e7c77f;border-color:var(--gold)}
+button{font:inherit}.primary,.secondary,.danger{border:0;border-radius:10px;padding:11px 15px;font-weight:750;cursor:pointer}.primary{background:var(--navy);color:white}.secondary{background:#f0e6d3;color:var(--navy);border:1px solid var(--line)}.danger{background:#f8e8e5;color:var(--red)}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid #eee7dc}th{color:var(--muted);font-size:12px}
+.list{overflow:auto;max-height:380px}.pill{display:inline-block;border-radius:20px;padding:3px 8px;background:#f4ead7;color:var(--gold2);font-size:11px;font-weight:750}
+.empty{padding:24px;text-align:center;color:var(--muted);font-size:13px}
+.hidden{display:none!important}.note{background:#f3f5f7;border-radius:10px;padding:11px;color:#52647a;font-size:12px;margin:14px 0}
+.receiptrow{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #eee7dc}
+footer{max-width:1100px;margin:20px auto 35px;padding:0 16px;color:var(--muted);font-size:12px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr 1fr}.stat strong{font-size:17px}header{padding:15px 18px}}
+@media(max-width:430px){.stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:span 2}}
+</style></head>
+<body>
+<header><div><div class="brand">🏦 COPERACHAS TESO</div><div class="sub">Control sencillo de aportaciones</div></div><div class="offline" id="connection">● Preparando modo sin conexión…</div></header>
+<main>
+<div class="tabs" role="tablist">
+<button class="tab active" data-tab="resumen">📋 Resumen</button><button class="tab" data-tab="cumples">🎂 Cumples</button><button class="tab" data-tab="cuchubal">🤝 Cuchubal</button><button class="tab" data-tab="varios">🎉 Varios</button><button class="tab" data-tab="participantes">👥 Participantes</button><button class="tab" data-tab="recibos">🧾 Recibos</button><button class="tab" data-tab="respaldo">⚙️ Respaldo</button>
+</div>
+<section id="summary" class="card">
+<h1>Resumen de recaudaciones</h1><p class="muted">Consulta cuánto se recaudó por tipo de aporte. Sin gráficas, solo cifras claras.</p>
+<div class="field" style="max-width:320px;margin:16px 0"><label for="summaryMonth">Consultar período</label><select id="summaryMonth"><option value="all">Todos los meses</option></select></div>
+<div class="stats"><div class="stat"><small>Total recaudado</small><strong id="grandTotal">Q 0.00</strong></div><div class="stat"><small>Total de aportes</small><strong id="grandCount">0</strong></div><div class="stat"><small>Participantes activos</small><strong id="activeCount">0</strong></div></div>
+<p class="muted" id="summaryPeriod">Período: Todos los meses</p><div class="list"><table><thead><tr><th>Tipo de recaudación</th><th>Aportes</th><th>Total recibido</th></tr></thead><tbody id="summaryRows"></tbody><tfoot><tr><th>Total general</th><th id="summaryCount">0</th><th id="summaryTotal">Q 0.00</th></tr></tfoot></table></div>
+<div class="note">Los totales consideran los registros guardados en esta aplicación. Puedes seguir consultando cada sección por separado.</div>
+</section>
+<section id="workspace" class="hidden">
+<div class="grid">
+<div class="card">
+<h1 id="sectionTitle">Cumples</h1><div class="muted" id="sectionDesc">Aportaciones para cumpleaños.</div>
+<div class="stats"><div class="stat"><small>Total recibido</small><strong id="total">Q 0.00</strong></div><div class="stat"><small>Movimientos</small><strong id="count">0</strong></div><div class="stat"><small>Personas</small><strong id="peopleCount">0</strong></div></div>
+<h2>Registrar aporte</h2>
+<form id="paymentForm">
+<label for="person">Aporte recibido de</label><input id="person" list="peopleList" placeholder="Nombre del colaborador" required><datalist id="peopleList"></datalist>
+<div id="eventWrap"><label for="event">Actividad / motivo</label><input id="event" placeholder="Ej. Cumpleaños de diciembre"></div>
+<div id="quotaWrap" class="hidden"><label for="quota">Cuota acordada (Q)</label><input id="quota" type="number" min="0" step=".01" placeholder="Ej. 500"></div>
+<label for="amount">Monto recibido (Q)</label><input id="amount" type="number" min=".01" step=".01" placeholder="0.00" required>
+<label for="date">Fecha de registro</label><input id="date" type="date" required>
+<label for="note">Observación (opcional)</label><input id="note" placeholder="Ej. Abono en efectivo">
+<div class="actions"><button class="primary" type="submit">Guardar aporte y crear recibo</button><button class="secondary" type="reset">Limpiar</button></div>
+</form>
+<div class="note">Los datos se guardan en este dispositivo. Haz respaldos periódicos desde la sección ⚙️ Respaldo.</div>
+</div>
+<div class="card"><h2>Movimientos recientes</h2><div class="list"><table><thead><tr><th>Fecha / persona</th><th>Motivo</th><th>Monto</th></tr></thead><tbody id="recent"></tbody></table><div id="noRecent" class="empty">Todavía no hay aportes registrados.</div></div></div>
+</div>
+</section>
+<section id="participants" class="card hidden">
+<h1>Participantes</h1><p class="muted">Agrega personas, actualiza sus cuotas y turnos, o desactiva a quien ya no participe. Sus aportes anteriores se conservan.</p>
+<div class="grid"><div><h2 id="participantFormTitle">Agregar participante</h2>
+<form id="participantForm"><input type="hidden" id="participantId">
+<label for="participantName">Nombre del colaborador</label><input id="participantName" required placeholder="Nombre y apellido">
+<label for="participantQuota">Cuota del Cuchubal (Q)</label><input id="participantQuota" type="number" min="0" step=".01" placeholder="Ej. 500">
+<label for="participantTurn">Turno / número (opcional)</label><input id="participantTurn" placeholder="Ej. 1, febrero, primer turno">
+<label for="participantNote">Observación (opcional)</label><input id="participantNote" placeholder="Nota sobre el participante">
+<div class="actions"><button class="primary" type="submit" id="participantSave">Guardar participante</button><button class="secondary" type="button" id="participantCancel">Cancelar edición</button></div></form></div>
+<div><h2>Listado de participantes</h2><div class="list"><table><thead><tr><th>Nombre</th><th>Cuota</th><th>Turno</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="participantRows"></tbody></table></div><div class="muted">Desactivar conserva el historial y los recibos anteriores.</div></div></div></section>
+<section id="receipts" class="card hidden"><h1>Recibos</h1><p class="muted">Consulta los comprobantes creados y vuelve a generar su imagen para WhatsApp.</p><div id="receiptList"></div></section>
+<section id="backup" class="card hidden"><h1>Respaldo y datos</h1><p class="muted">Guarda una copia de tus registros o restaura un respaldo anterior.</p><div class="actions"><button class="primary" id="exportBtn">Descargar respaldo</button><button class="secondary" id="csvBtn">Exportar movimientos CSV</button><label class="secondary" style="display:inline-block;margin:0;cursor:pointer">Restaurar respaldo<input id="importFile" type="file" accept="application/json" hidden></label></div><div class="note">Importante: el almacenamiento local pertenece al navegador y dispositivo. Si borras los datos del navegador o cambias de equipo, necesitarás restaurar un respaldo.</div><button class="danger" id="clearBtn">Borrar todos los registros</button></section>
+</main>
+<footer>COPERACHAS TESO · Aplicación local. No se envían datos a servidores.</footer>
+<script>
+const KEY='tesorito_v1';
+let db=load(), current='cumples';
+const $=id=>document.getElementById(id);
+function load(){try{let d=JSON.parse(localStorage.getItem(KEY))||{payments:[],people:[],seq:1};d.payments=d.payments||[];d.people=d.people||[];d.participants=d.participants||d.people.map((name,i)=>({id:i+1,name,active:true,quota:0,turn:'',note:''}));d.participantSeq=d.participantSeq||Math.max(0,...d.participants.map(x=>x.id||0))+1;return d}catch(e){return {payments:[],people:[],participants:[],seq:1,participantSeq:1}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));render();renderSummary()}
+function money(n){return 'Q '+Number(n||0).toLocaleString('es-GT',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function today(){let d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+$('date').value=today();
+const info={cumples:['Cumples','Aportaciones para cumpleaños.'],cuchubal:['Cuchubal','Cuotas, abonos y saldos de participantes.'],varios:['Varios','Recaudaciones para actividades específicas.']};
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+function switchTab(t){current=t;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));$('workspace').classList.toggle('hidden',t==='recibos'||t==='respaldo'||t==='participantes'||t==='resumen');$('summary').classList.toggle('hidden',t!=='resumen');$('receipts').classList.toggle('hidden',t!=='recibos');$('participants').classList.toggle('hidden',t!=='participantes');$('backup').classList.toggle('hidden',t!=='respaldo');if(info[t]){$('sectionTitle').textContent=info[t][0];$('sectionDesc').textContent=info[t][1];$('quotaWrap').classList.toggle('hidden',t!=='cuchubal');$('eventWrap').classList.toggle('hidden',t==='cumples');$('event').placeholder=t==='cuchubal'?'Ej. Cuchubal 2026':'Ej. Viaje a Tecpán';render() }else if(t==='recibos')renderReceipts();else if(t==='participantes')renderParticipants();else if(t==='resumen')renderSummary()}
+function renderSummary(){let types=[['cumples','Cumples'],['cuchubal','Cuchubal'],['varios','Varios']];let picker=$('summaryMonth'),selected=picker.value||'all';let months=[...new Set(db.payments.map(p=>(p.date||'').slice(0,7)).filter(x=>/^\\d{4}-\\d{2}$/.test(x)))].sort().reverse();let options='<option value="all">Todos los meses</option>'+months.map(m=>{let [y,mo]=m.split('-');let label=new Date(Number(y),Number(mo)-1,1).toLocaleDateString('es-GT',{month:'long',year:'numeric'});return `<option value="${m}">${label.charAt(0).toUpperCase()+label.slice(1)}</option>`}).join('');if(picker.innerHTML!==options)picker.innerHTML=options;if(selected!=='all'&&!months.includes(selected))selected='all';picker.value=selected;let filtered=db.payments.filter(p=>selected==='all'||(p.date||'').startsWith(selected));let total=0,count=0;$('summaryRows').innerHTML=types.map(([key,label])=>{let list=filtered.filter(p=>p.type===key),sum=list.reduce((a,p)=>a+Number(p.amount||0),0);total+=sum;count+=list.length;return `<tr><td><b>${label}</b></td><td>${list.length}</td><td>${money(sum)}</td></tr>`}).join('');$('grandTotal').textContent=money(total);$('grandCount').textContent=count;$('activeCount').textContent=db.participants.filter(p=>p.active!==false).length;$('summaryCount').textContent=count;$('summaryTotal').textContent=money(total);let label=selected==='all'?'Todos los meses':picker.options[picker.selectedIndex].text;$('summaryPeriod').textContent='Período: '+label}
+$('summaryMonth').addEventListener('change',renderSummary);\nfunction render(){if(!info[current])return;let rows=db.payments.filter(p=>p.type===current);$('total').textContent=money(rows.reduce((a,p)=>a+p.amount,0));$('count').textContent=rows.length;$('peopleCount').textContent=new Set(rows.map(p=>p.person.toLowerCase())).size;
+$('recent').innerHTML=rows.slice().reverse().slice(0,35).map(p=>`<tr><td>${esc(p.date)}<br><b>${esc(p.person)}</b></td><td>${esc(p.event||'Aporte')}</td><td>${money(p.amount)}</td></tr>`).join('');$('noRecent').classList.toggle('hidden',rows.length>0);
+$('peopleList').innerHTML=db.participants.filter(x=>x.active!==false).map(n=>`<option value="${esc(n.name)}">`).join('')}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('paymentForm').addEventListener('submit',e=>{e.preventDefault();let person=$('person').value.trim(),amount=Number($('amount').value),date=$('date').value,event=current==='cumples'?$('event').value.trim()||'Cumpleaños':$('event').value.trim();if(!person||!amount||amount<=0||!date)return;
+let participant=db.participants.find(n=>n.name.toLowerCase()===person.toLowerCase());if(!participant){participant={id:db.participantSeq++,name:person,active:true,quota:0,turn:'',note:''};db.participants.push(participant)}if(!db.people.some(n=>n.toLowerCase()===person.toLowerCase()))db.people.push(person);
+let p={id:db.seq++,receipt:'CT-'+String(db.seq-1).padStart(5,'0'),type:current,person,amount,date,event,quota:current==='cuchubal'?Number($('quota').value||participant.quota||0):0,turn:current==='cuchubal'?participant.turn||'':'',note:$('note').value.trim(),created:new Date().toISOString()};
+db.payments.push(p);save();$('paymentForm').reset();$('date').value=today();$('event').value='';$('quota').value='';makeReceipt(p);});
+function receiptCanvas(p){let c=document.createElement('canvas');c.width=1200;c.height=760;let x=c.getContext('2d');x.fillStyle='#f6f0e5';x.fillRect(0,0,1200,760);x.fillStyle='#fffdf9';round(x,38,38,1124,684,42);x.fill();x.strokeStyle='#c99a3d';x.lineWidth=10;round(x,38,38,1124,684,42);x.stroke();
+x.textAlign='center';x.fillStyle='#c99a3d';x.font='bold 58px Arial';x.fillText('🏦  COPERACHAS TESO',600,150);x.font='bold 34px Arial';x.fillText('COMPROBANTE DE APORTE',600,215);
+x.textAlign='left';let labels=[['Aporte recibido de:',p.person],['Tipo de aporte:',({cumples:'Cumpleaños',cuchubal:'Cuchubal',varios:'Otros / actividades'})[p.type]],['Actividad:',p.event||'—'],['Monto aportado:',money(p.amount)],['Fecha de registro:',p.date.split('-').reverse().join('/')],['No. de recibo:',p.receipt]];
+let y=325;labels.forEach(([a,b])=>{x.fillStyle='#182943';x.font='bold 29px Arial';x.fillText(a,120,y);x.font='29px Arial';x.fillText(String(b),520,y);y+=62});
+x.textAlign='center';x.fillStyle='#a97820';x.font='bold 32px Arial';x.fillText('¡Gracias por aportar al Tesorito!',600,650);x.fillStyle='#718096';x.font='21px Arial';x.fillText('Comprobante de registro interno de aporte',600,690);return c}
+function round(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+async function makeReceipt(p){let c=receiptCanvas(p);c.toBlob(async blob=>{let file=new File([blob],p.receipt+'.png',{type:'image/png'});if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Comprobante '+p.receipt,text:'Comprobante de aporte COPERACHAS TESO'});return}catch(e){}}let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=p.receipt+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);alert('Imagen descargada. Ya puedes adjuntarla en WhatsApp.');},'image/png')}
+function renderReceipts(){$('receiptList').innerHTML=db.payments.slice().reverse().map(p=>`<div class="receiptrow"><div><b>${esc(p.receipt)} · ${esc(p.person)}</b><div class="muted">${esc(p.date)} · ${esc(p.event||p.type)} · ${money(p.amount)}</div></div><button class="secondary" data-receipt="${p.id}">Crear imagen</button></div>`).join('')||'<div class="empty">Aún no hay recibos.</div>';document.querySelectorAll('[data-receipt]').forEach(b=>b.onclick=()=>makeReceipt(db.payments.find(p=>p.id===Number(b.dataset.receipt))))}
+function renderParticipants(){
+ $('participantRows').innerHTML=db.participants.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${money(p.quota||0)}</td><td>${esc(p.turn||'—')}</td><td>${p.active===false?'<span class="pill">Inactivo</span>':'<span class="pill">Activo</span>'}</td><td><button class="secondary" data-editperson="${p.id}">Editar</button> <button class="danger" data-toggleperson="${p.id}">${p.active===false?'Reactivar':'Quitar'}</button></td></tr>`).join('')||'<tr><td colspan="5">Aún no hay participantes.</td></tr>';
+ document.querySelectorAll('[data-editperson]').forEach(b=>b.onclick=()=>{let p=db.participants.find(x=>x.id===Number(b.dataset.editperson));$('participantId').value=p.id;$('participantName').value=p.name;$('participantQuota').value=p.quota||'';$('participantTurn').value=p.turn||'';$('participantNote').value=p.note||'';$('participantFormTitle').textContent='Editar participante';$('participantSave').textContent='Guardar cambios';window.scrollTo({top:0,behavior:'smooth'})});
+ document.querySelectorAll('[data-toggleperson]').forEach(b=>b.onclick=()=>{let p=db.participants.find(x=>x.id===Number(b.dataset.toggleperson));p.active=p.active===false;save();renderParticipants()});
+}
+$('participantForm').addEventListener('submit',e=>{e.preventDefault();let id=Number($('participantId').value),name=$('participantName').value.trim();if(!name)return;let duplicate=db.participants.find(p=>p.name.toLowerCase()===name.toLowerCase()&&p.id!==id);if(duplicate){alert('Ya existe un participante con ese nombre.');return}let data={name,quota:Number($('participantQuota').value||0),turn:$('participantTurn').value.trim(),note:$('participantNote').value.trim(),active:true};if(id){let p=db.participants.find(x=>x.id===id);Object.assign(p,data)}else db.participants.push({id:db.participantSeq++,...data});if(!db.people.some(n=>n.toLowerCase()===name.toLowerCase()))db.people.push(name);$('participantForm').reset();$('participantId').value='';$('participantFormTitle').textContent='Agregar participante';$('participantSave').textContent='Guardar participante';save();renderParticipants()});
+$('participantCancel').onclick=()=>{$('participantForm').reset();$('participantId').value='';$('participantFormTitle').textContent='Agregar participante';$('participantSave').textContent='Guardar participante'};
+$('exportBtn').onclick=()=>download('tesorito-respaldo-'+today()+'.json',JSON.stringify(db,null,2),'application/json');
+$('csvBtn').onclick=()=>{let rows=[['Recibo','Seccion','Persona','Actividad','Fecha','Monto','Cuota','Observacion'],...db.payments.map(p=>[p.receipt,p.type,p.person,p.event,p.date,p.amount,p.quota,p.note])];download('tesorito-movimientos.csv',rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv;charset=utf-8')};
+function download(name,data,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
+$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.payments)||!Array.isArray(d.people))throw Error();if(confirm('¿Reemplazar los registros actuales con este respaldo?')){db=d;save();alert('Respaldo restaurado.')}}catch(err){alert('El archivo no parece ser un respaldo válido de Tesorito.')}e.target.value=''};
+$('clearBtn').onclick=()=>{if(confirm('¿Seguro que deseas borrar TODOS los aportes y recibos? Esta acción no se puede deshacer.')){db={payments:[],people:[],participants:[],participantSeq:1,seq:1};save();renderReceipts();alert('Registros borrados.')}};
+if('serviceWorker'in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+$('connection').textContent=navigator.onLine?'● Lista para uso offline':'● Sin conexión · datos locales';
+window.addEventListener('online',()=>$('connection').textContent='● Lista para uso offline');window.addEventListener('offline',()=>$('connection').textContent='● Sin conexión · datos locales');
+render();renderSummary();
+</script></body></html>

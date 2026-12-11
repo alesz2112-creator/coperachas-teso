@@ -1,0 +1,25 @@
+COPERACHAS TESO – primera versión funcional
+
+Archivos:
+- index.html: aplicación.
+- manifest.webmanifest: configuración instalable.
+- sw.js: caché para abrir la app sin conexión después de la primera visita.
+
+Uso:
+1. Descomprime el ZIP.
+2. Publica los tres archivos en la raíz de un sitio HTTPS (por ejemplo, GitHub Pages).
+3. Abre la dirección una vez con Internet; después podrás volver a abrirla sin conexión.
+4. En el navegador elige Instalar aplicación o Añadir a pantalla de inicio si está disponible.
+
+Datos:
+- Los registros se guardan en el almacenamiento local del navegador/dispositivo.
+- Descarga respaldos JSON con frecuencia.
+- Los recibos se generan como PNG. En navegadores compatibles aparece la opción de compartir; de lo contrario se descarga la imagen para adjuntarla a WhatsApp.
+
+Esta es una primera versión base. Antes de usarla con dinero real, prueba los flujos y conserva respaldos. No sincroniza entre dispositivos.
+
+Gestión de participantes: en la pestaña Participantes puedes agregar personas, editar nombre/cuota/turno y desactivar o reactivar participantes. Desactivar conserva el historial y los recibos anteriores. La cuota y turno se proponen al registrar aportes del Cuchubal.
+
+Resumen: la pestaña Resumen muestra el total general recaudado, número de aportes y recaudación por Cumples, Cuchubal y Varios. No incluye gráficas.
+
+Filtro mensual del resumen: permite consultar los totales de Cumples, Cuchubal y Varios por mes, o ver todos los meses. Los meses disponibles aparecen al existir registros.
