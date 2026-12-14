@@ -200,7 +200,7 @@ async function receiptCanvas(p){
     y+=72;
   });
   x.textAlign='center';x.fillStyle='#d66b55';x.font='bold 34px Arial';x.fillText('¡Gracias por aportar al Tesorito!',600,925);
-  x.fillStyle='#718096';x.font='21px Arial';x.fillText('Comprobante de registro interno de aporte',600,958);
+
   return c;
 }
 function round(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
