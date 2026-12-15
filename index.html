@@ -1,4 +1,3 @@
-<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -296,10 +295,11 @@ render();renderSummary();renderParticipants();renderReceipts();
     <div class="extra-table-wrap"><table><thead><tr><th>Fecha</th><th>Actividad</th><th>Tipo</th><th>Detalle</th><th>Acción</th></tr></thead><tbody id="calendarRows"></tbody></table></div>
   </section>
   <section id="extra-cuenta" class="extra-section hidden">
-    <h1>💳 Estado de cuenta individual</h1><p class="muted">Consulta aportes activos, pagos anulados y total acumulado por participante.</p>
-    <div class="toolbar"><div><label>Participante</label><select id="accountPerson"></select></div></div>
+    <h1>💳 Control de pagos</h1><p class="muted">Consulta quién ya pagó y quién está pendiente. Este comprobante no muestra cantidades.</p>
+    <div class="extra-grid"><div><label>Sección</label><select id="accountType"><option value="cumples">🎂 Cumples</option><option value="cuchubal">🤝 Cuchubal</option></select></div><div><label>Mes a consultar</label><select id="accountMonth"></select></div></div>
     <div id="accountSummary"></div>
-    <div class="extra-table-wrap"><table><thead><tr><th>Fecha</th><th>Recibo</th><th>Concepto</th><th>Estado</th><th>Monto</th></tr></thead><tbody id="accountRows"></tbody></table></div>
+    <div class="extra-table-wrap"><table><thead><tr><th>Participante</th><th>Estado</th></tr></thead><tbody id="accountRows"></tbody></table></div>
+    <div class="extra-actions"><button class="primary" id="accountPng">🖼️ Descargar estado de cuenta PNG</button></div>
   </section>
   <section id="extra-informes" class="extra-section hidden">
     <h1>📊 Informes mensuales y anuales</h1><p class="muted">Consulta los ingresos registrados por período. Los pagos anulados no se incluyen en los totales.</p>
@@ -361,12 +361,43 @@ render();renderSummary();renderParticipants();renderReceipts();
     $x('calendarRows').innerHTML=rows.map(e=>`<tr><td>${esc(e.date)}</td><td><b>${esc(e.title)}</b></td><td>${esc(e.type)}</td><td>${esc(e.detail||'—')}</td><td><button class="danger small-btn" data-delevent="${e.id}">Quitar</button></td></tr>`).join('')||'<tr><td colspan="5">No hay actividades programadas para este año.</td></tr>';
     document.querySelectorAll('[data-delevent]').forEach(b=>b.onclick=()=>{if(confirm('¿Quitar esta actividad del calendario?')){db.events=db.events.filter(e=>e.id!==Number(b.dataset.delevent));audit('Actividad eliminada',`ID ${b.dataset.delevent}`);save()}});
   }
+  const paymentRosters={
+    cumples:['Alfis','Fide','Geova','Ingricita','Kendita','Lic. Edgar','Lic. Lucy','Luisito','Lusby','Mishell','Omar','Roland','Rony','Wendita'],
+    cuchubal:['Alfis','Florecita','Geova','Kendita','Lic. Lucy','Luisito','Mishell','Omar','Pao','Wendita']
+  };
+  function personKey(name){
+    let key=String(name||'').toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+    const aliases={liclucy:'lucy',lucy:'lucy',mish:'mishell',wendita:'wendy',wendy:'wendy',ingrid:'ingricita'};
+    return aliases[key]||key;
+  }
+  function accountRows(){
+    const type=$x('accountType').value,month=$x('accountMonth').value;
+    return paymentRosters[type].map(name=>{
+      const paid=activePayments().some(p=>p.type===type&&String(p.date||'').slice(0,7)===month&&personKey(p.person)===personKey(name));
+      return {name,paid};
+    });
+  }
   function renderAccount(){
-    const sel=$x('accountPerson'),names=[...new Set(db.participants.map(p=>p.name).concat(db.payments.map(p=>p.person)))].sort();const old=sel.value;
-    sel.innerHTML=names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')||'<option value="">Sin participantes</option>';if(names.includes(old))sel.value=old;
-    const name=sel.value,all=db.payments.filter(p=>p.person===name).sort((a,b)=>String(a.date).localeCompare(String(b.date))),valid=all.filter(p=>p.status!=='anulado'),sum=valid.reduce((a,p)=>a+Number(p.amount||0),0);
-    $x('accountSummary').innerHTML=name?`<div class="kpi-row"><div class="kpi"><small>Aportes vigentes</small><b>${money(sum)}</b></div><div class="kpi"><small>Movimientos activos</small><b>${valid.length}</b></div><div class="kpi"><small>Pagos anulados</small><b>${all.length-valid.length}</b></div></div>`:'<p class="empty">Todavía no hay participantes ni aportes.</p>';
-    $x('accountRows').innerHTML=all.map(p=>`<tr><td>${esc(p.date)}</td><td>${esc(p.receipt||'—')}</td><td>${esc(p.event||p.type)}</td><td>${p.status==='anulado'?'<span class="pill cancelled">Anulado</span>':'<span class="pill ok">Activo</span>'}</td><td>${money(p.amount)}</td></tr>`).join('')||'<tr><td colspan="5">Sin movimientos para esta persona.</td></tr>';
+    const sel=$x('accountMonth'),old=sel.value;
+    const months=[...new Set([isoToday().slice(0,7),...db.payments.filter(p=>p.type==='cumples'||p.type==='cuchubal').map(p=>String(p.date||'').slice(0,7))])].filter(x=>/^\d{4}-\d{2}$/.test(x)).sort().reverse();
+    sel.innerHTML=months.map(m=>`<option value="${m}">${monthLabel(m)}</option>`).join('');
+    if(months.includes(old))sel.value=old;
+    const rows=accountRows(),paid=rows.filter(r=>r.paid).length,pending=rows.length-paid;
+    $x('accountSummary').innerHTML=`<div class="kpi-row"><div class="kpi"><small>Pagaron</small><b>${paid}</b></div><div class="kpi"><small>Pendientes</small><b>${pending}</b></div><div class="kpi"><small>Participantes</small><b>${rows.length}</b></div></div>`;
+    $x('accountRows').innerHTML=rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${r.paid?'<span class="pill ok">Pagó</span>':'<span class="pill cancelled">Pendiente</span>'}</td></tr>`).join('');
+  }
+  function downloadAccountPng(){
+    const rows=accountRows(),type=$x('accountType').value,month=$x('accountMonth').value;
+    const title=type==='cumples'?'Estado de cuenta · Cumples':'Estado de cuenta · Cuchubal';
+    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+    canvas.width=1000;canvas.height=220+rows.length*64;
+    const grad=ctx.createLinearGradient(0,0,1000,canvas.height);grad.addColorStop(0,'#fff0f5');grad.addColorStop(1,'#e8f8f6');ctx.fillStyle=grad;ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle='#263b5b';ctx.font='bold 38px Arial';ctx.fillText(title,48,62);
+    ctx.font='24px Arial';ctx.fillStyle='#64748b';ctx.fillText(monthLabel(month),48,105);
+    ctx.fillStyle='#ffffff';ctx.strokeStyle='#ead8df';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(35,135,930,rows.length*64+48,20);ctx.fill();ctx.stroke();
+    rows.forEach((r,i)=>{const y=180+i*64;ctx.fillStyle='#243b5b';ctx.font='bold 25px Arial';ctx.fillText(r.name,65,y);ctx.fillStyle=r.paid?'#16834b':'#b45365';ctx.font='bold 24px Arial';ctx.textAlign='right';ctx.fillText(r.paid?'Pagó':'Pendiente',930,y);ctx.textAlign='left';if(i<rows.length-1){ctx.strokeStyle='#eee4e8';ctx.beginPath();ctx.moveTo(60,y+23);ctx.lineTo(940,y+23);ctx.stroke();}});
+    ctx.fillStyle='#64748b';ctx.font='18px Arial';ctx.fillText('COPERACHAS TESO',48,canvas.height-22);
+    canvas.toBlob(blob=>{if(!blob){alert('No se pudo generar la imagen.');return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`estado-${type}-${month}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);},'image/png');
   }
   function renderReports(){
     const mode=$x('reportMode').value,sel=$x('reportPeriod'),old=sel.value;
@@ -390,17 +421,13 @@ render();renderSummary();renderParticipants();renderReceipts();
   }
   $x('eventDate').value=isoToday();$x('expenseDate').value=isoToday();
   $x('eventForm').addEventListener('submit',e=>{e.preventDefault();db.events.push({id:Date.now(),title:$x('eventTitle').value.trim(),date:$x('eventDate').value,type:$x('eventType').value,detail:$x('eventDetail').value.trim()});$x('eventForm').reset();$x('eventDate').value=isoToday();save()});
-  $x('accountPerson').addEventListener('change',renderAccount);
+  $x('accountType').addEventListener('change',renderAccount);$x('accountMonth').addEventListener('change',renderAccount);$x('accountPng').addEventListener('click',downloadAccountPng);
   $x('calendarYear').addEventListener('change',renderCalendar);
   $x('reportMode').addEventListener('change',renderReports);$x('reportPeriod').addEventListener('change',renderReports);
   $x('excelExport').onclick=()=>{
     csvDownload('coperachas_movimientos.csv',[['Recibo','Estado','Tipo','Participante','Actividad','Fecha','Monto','Observacion'],...db.payments.map(p=>[p.receipt,p.status||'activo',p.type,p.person,p.event,p.date,p.amount,p.note])]);
     csvDownload('coperachas_participantes.csv',[['Nombre','Cuota Cuchubal','Cuota Cumpleaños','Turno','Estado'],...db.participants.map(p=>[p.name,p.quota,p.quotaCumple,p.turn,p.active===false?'Inactivo':'Activo'])]);
     csvDownload('coperachas_calendario.csv',[['Fecha','Actividad','Tipo','Detalle'],...db.events.map(e=>[e.date,e.title,e.type,e.detail])]);
-  };
-    if(!msg){alert('Primero prepara o escribe el mensaje.');return}
-    const url=phone?`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`:`https://wa.me/?text=${encodeURIComponent(msg)}`;
-    window.open(url,'_blank','noopener');
   };
   // Ensure newly added audit/expense/calendar records are included in existing JSON backups.
   const oldExport=$x('exportBtn').onclick;
