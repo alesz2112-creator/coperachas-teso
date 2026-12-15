@@ -220,8 +220,181 @@ $('csvBtn').onclick=()=>{let rows=[['Recibo','Estado','Seccion','Persona','Activ
 function download(name,data,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
 $('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.payments)||!Array.isArray(d.people))throw Error();if(confirm('¿Reemplazar los registros actuales con este respaldo?')){db=d;db.participants=(db.participants||[]).map(p=>({...p,quota:Number(p.quota||0),quotaCumple:Number(p.quotaCumple||0)}));db.payments.forEach(p=>{if(!p.status)p.status='activo'});save();alert('Respaldo restaurado.')}}catch(err){alert('El archivo no parece ser un respaldo válido de Tesorito.')}e.target.value=''};
 $('clearBtn').onclick=()=>{if(confirm('¿Seguro que deseas borrar TODOS los aportes, participantes y recibos? Esta acción no se puede deshacer.')){db={payments:[],people:[],participants:[],participantSeq:1,seq:1};save();resetPaymentForm();alert('Registros borrados.')}};
-if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+      .then(reg=>reg.update())
+      .catch(()=>{});
+  });
+}
 $('connection').textContent=navigator.onLine?'● Lista para uso offline':'● Sin conexión · datos locales';window.addEventListener('online',()=>$('connection').textContent='● Lista para uso offline');window.addEventListener('offline',()=>$('connection').textContent='● Sin conexión · datos locales');
 render();renderSummary();renderParticipants();renderReceipts();
-</script></body></html>
+</script>
+<style>
+/* COPERACHAS TESO 2.0 — festive modules */
+.extra-section{background:rgba(255,254,253,.96);border:1px solid #f0dfc8;border-radius:18px;padding:20px;box-shadow:0 5px 18px #49365b0b}
+.extra-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.extra-form{background:linear-gradient(135deg,#fff8ed,#fff3f7 55%,#eefaf7);border:1px solid #f2dfd2;border-radius:14px;padding:14px;margin:14px 0}
+.extra-section h1{margin:0 0 7px}.extra-section h2{margin:10px 0}
+.extra-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.extra-badge{display:inline-block;border-radius:20px;padding:4px 9px;font-size:11px;font-weight:800;background:#f4eaff;color:#7256a2}
+.calendar-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:14px}
+.calendar-month{border:1px solid #f0dfc8;border-radius:12px;padding:10px;background:linear-gradient(145deg,#fffaf1,#f6fbff);min-height:90px}
+.calendar-month strong{display:block;color:#8a5f9d;margin-bottom:6px}
+.calendar-event{font-size:12px;padding:5px 7px;border-radius:8px;background:#fff0d8;margin:4px 0;overflow-wrap:anywhere}
+.kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.kpi{border:1px solid #f1dfd0;border-radius:12px;padding:12px;background:linear-gradient(135deg,#fff0df,#fff8f1)}
+.kpi:nth-child(2){background:linear-gradient(135deg,#e9f8f5,#f4fbff)}.kpi:nth-child(3){background:linear-gradient(135deg,#f2edff,#fff1f6)}
+.kpi small{display:block;color:#68778d}.kpi b{display:block;font-size:20px;margin-top:4px}
+.extra-table-wrap{overflow:auto;max-height:430px;margin-top:12px}
+.extra-table-wrap table{min-width:540px}
+@media(max-width:760px){.extra-grid{grid-template-columns:1fr}.calendar-list{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-row{grid-template-columns:1fr 1fr}}
+</style>
+<script>
+(() => {
+  const nav = document.querySelector('.tabs');
+  const main = document.querySelector('main');
+  const extraTabs = [
+    ['calendario','🗓️ Calendario'],['cuenta','💳 Estado de cuenta'],
+    ['informes','📊 Informes'],
+    ['historial','🕘 Historial']
+  ];
+  extraTabs.forEach(([id,label])=>{
+    const b=document.createElement('button'); b.className='tab'; b.dataset.tab=id; b.textContent=label; nav.appendChild(b);
+  });
 
+  const sections = `
+  <section id="extra-calendario" class="extra-section hidden">
+    <h1>🗓️ Calendario anual</h1><p class="muted">Organiza cumpleaños, turnos del Cuchubal y actividades. Los eventos se guardan en este dispositivo.</p>
+    <div class="extra-form">
+      <h2>Agregar actividad al calendario</h2>
+      <form id="eventForm">
+        <label>Nombre de la actividad</label><input id="eventTitle" required placeholder="Ej. Turno de febrero · cumpleaños de Ana y Luis">
+        <div class="extra-grid"><div><label>Fecha</label><input id="eventDate" type="date" required></div><div><label>Tipo</label><select id="eventType"><option>Cuchubal</option><option>Cumpleaños</option><option>Actividad</option><option>Otro</option></select></div></div>
+        <label>Detalle (opcional)</label><input id="eventDetail" placeholder="Persona responsable, turno, notas...">
+        <div class="extra-actions"><button class="primary">Guardar actividad</button></div>
+      </form>
+    </div>
+    <div class="toolbar"><div><label>Año a consultar</label><select id="calendarYear"></select></div></div>
+    <div id="calendarGrid" class="calendar-list"></div>
+    <div class="extra-table-wrap"><table><thead><tr><th>Fecha</th><th>Actividad</th><th>Tipo</th><th>Detalle</th><th>Acción</th></tr></thead><tbody id="calendarRows"></tbody></table></div>
+  </section>
+  <section id="extra-cuenta" class="extra-section hidden">
+    <h1>💳 Estado de cuenta individual</h1><p class="muted">Consulta aportes activos, pagos anulados y total acumulado por participante.</p>
+    <div class="toolbar"><div><label>Participante</label><select id="accountPerson"></select></div></div>
+    <div id="accountSummary"></div>
+    <div class="extra-table-wrap"><table><thead><tr><th>Fecha</th><th>Recibo</th><th>Concepto</th><th>Estado</th><th>Monto</th></tr></thead><tbody id="accountRows"></tbody></table></div>
+  </section>
+  <section id="extra-informes" class="extra-section hidden">
+    <h1>📊 Informes mensuales y anuales</h1><p class="muted">Consulta los ingresos registrados por período. Los pagos anulados no se incluyen en los totales.</p>
+    <div class="extra-grid"><div><label>Tipo de informe</label><select id="reportMode"><option value="month">Mensual</option><option value="year">Anual</option></select></div><div><label>Período</label><select id="reportPeriod"></select></div></div>
+    <div class="kpi-row"><div class="kpi"><small>Total recaudado</small><b id="reportIncome">Q 0.00</b></div><div class="kpi"><small>Total de aportes</small><b id="reportCount">0</b></div></div>
+    <div id="reportBreakdown" class="extra-table-wrap"></div>
+    <div class="extra-actions"><button class="primary" id="excelExport">📥 Exportar datos para Excel</button></div>
+    <p class="help">Se descargan archivos CSV compatibles con Excel, con codificación UTF-8. No requiere conexión ni librerías externas.</p>
+  </section>
+<section id="extra-historial" class="extra-section hidden">
+    <h1>🕘 Historial de modificaciones</h1><p class="muted">Registro local de cambios en pagos y actividades. No se elimina al anular un pago.</p>
+    <div class="extra-table-wrap"><table><thead><tr><th>Fecha y hora</th><th>Acción</th><th>Detalle</th></tr></thead><tbody id="auditRows"></tbody></table></div>
+  </section>`;
+  main.insertAdjacentHTML('beforeend',sections);
+
+  const $x=id=>document.getElementById(id);
+  const originalSave=save;
+  db.events=Array.isArray(db.events)?db.events:[];
+  db.audit=Array.isArray(db.audit)?db.audit:[];
+  let previous={payments:JSON.stringify(db.payments),events:JSON.stringify(db.events)};
+  function audit(action,detail){db.audit.unshift({id:Date.now()+Math.random(),at:new Date().toISOString(),action,detail});if(db.audit.length>500)db.audit.length=500}
+  save=function(){
+    db.events=Array.isArray(db.events)?db.events:[];db.audit=Array.isArray(db.audit)?db.audit:[];
+    const now={payments:JSON.stringify(db.payments),events:JSON.stringify(db.events)};
+    if(now.payments!==previous.payments){
+      const before=JSON.parse(previous.payments||'[]'), after=db.payments;
+      after.forEach(p=>{const old=before.find(x=>x.id===p.id);if(!old)audit('Pago registrado',`${p.receipt||''} · ${p.person||''} · ${money(p.amount)}`);else if(JSON.stringify(old)!==JSON.stringify(p))audit(p.status==='anulado'?'Pago anulado':'Pago editado',`${p.receipt||''} · ${p.person||''} · ${money(p.amount)}`)});
+      before.filter(p=>!after.some(x=>x.id===p.id)).forEach(p=>audit('Pago eliminado',`${p.receipt||''} · ${p.person||''} · ${money(p.amount)}`));
+    }
+    if(now.events!==previous.events){const before=JSON.parse(previous.events||'[]');db.events.forEach(ev=>{if(!before.some(x=>x.id===ev.id))audit('Actividad programada',`${ev.title} · ${ev.date}`)});}
+    previous={payments:JSON.stringify(db.payments),events:JSON.stringify(db.events)};
+    originalSave();
+    renderExtras();
+  };
+  // Keep the original app navigation and add the new screens without changing its data key.
+  const originalSwitch=switchTab;
+  switchTab=function(t){
+    const extra=extraTabs.some(x=>x[0]===t);
+    if(!extra){document.querySelectorAll('.extra-section').forEach(s=>s.classList.add('hidden'));originalSwitch(t);return}
+    current=t;
+    document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
+    ['summary','workspace','participants','receipts','backup'].forEach(id=>$x(id).classList.add('hidden'));
+    document.querySelectorAll('.extra-section').forEach(s=>s.classList.add('hidden'));
+    $x('extra-'+t).classList.remove('hidden');
+    renderExtras();
+  };
+  nav.querySelectorAll('.tab').forEach(b=>{if(extraTabs.some(x=>x[0]===b.dataset.tab))b.addEventListener('click',()=>switchTab(b.dataset.tab))});
+
+  const isoToday=()=>new Date().toISOString().slice(0,10);
+  const monthName=m=>new Date(m+'-01T12:00:00').toLocaleDateString('es-GT',{month:'long'});
+  const csvCell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  function csvDownload(filename,rows){const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');download(filename,csv,'text/csv;charset=utf-8');}
+  function renderCalendar(){
+    const years=new Set([new Date().getFullYear(),...db.events.map(e=>Number(String(e.date).slice(0,4))),...db.payments.map(p=>Number(String(p.date).slice(0,4)))]);
+    const sel=$x('calendarYear'),old=sel.value;sel.innerHTML=[...years].filter(Boolean).sort((a,b)=>b-a).map(y=>`<option>${y}</option>`).join('');if(old&&years.has(Number(old)))sel.value=old;
+    const year=Number(sel.value||new Date().getFullYear()), months=Array.from({length:12},(_,i)=>`${year}-${String(i+1).padStart(2,'0')}`);
+    $x('calendarGrid').innerHTML=months.map(m=>{const ev=db.events.filter(e=>e.date.startsWith(m));const pays=activePayments().filter(p=>p.date.startsWith(m));return `<div class="calendar-month"><strong>${monthName(m)} ${year}</strong>${ev.slice(0,4).map(e=>`<div class="calendar-event">📌 ${esc(e.date.slice(8,10))} · ${esc(e.title)}</div>`).join('')}${pays.length?`<div class="muted">💰 ${pays.length} aporte(s) registrados</div>`:''}${!ev.length&&!pays.length?'<span class="muted">Sin actividades</span>':''}</div>`}).join('');
+    const rows=db.events.slice().sort((a,b)=>a.date.localeCompare(b.date)).filter(e=>e.date.startsWith(String(year)));
+    $x('calendarRows').innerHTML=rows.map(e=>`<tr><td>${esc(e.date)}</td><td><b>${esc(e.title)}</b></td><td>${esc(e.type)}</td><td>${esc(e.detail||'—')}</td><td><button class="danger small-btn" data-delevent="${e.id}">Quitar</button></td></tr>`).join('')||'<tr><td colspan="5">No hay actividades programadas para este año.</td></tr>';
+    document.querySelectorAll('[data-delevent]').forEach(b=>b.onclick=()=>{if(confirm('¿Quitar esta actividad del calendario?')){db.events=db.events.filter(e=>e.id!==Number(b.dataset.delevent));audit('Actividad eliminada',`ID ${b.dataset.delevent}`);save()}});
+  }
+  function renderAccount(){
+    const sel=$x('accountPerson'),names=[...new Set(db.participants.map(p=>p.name).concat(db.payments.map(p=>p.person)))].sort();const old=sel.value;
+    sel.innerHTML=names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')||'<option value="">Sin participantes</option>';if(names.includes(old))sel.value=old;
+    const name=sel.value,all=db.payments.filter(p=>p.person===name).sort((a,b)=>String(a.date).localeCompare(String(b.date))),valid=all.filter(p=>p.status!=='anulado'),sum=valid.reduce((a,p)=>a+Number(p.amount||0),0);
+    $x('accountSummary').innerHTML=name?`<div class="kpi-row"><div class="kpi"><small>Aportes vigentes</small><b>${money(sum)}</b></div><div class="kpi"><small>Movimientos activos</small><b>${valid.length}</b></div><div class="kpi"><small>Pagos anulados</small><b>${all.length-valid.length}</b></div></div>`:'<p class="empty">Todavía no hay participantes ni aportes.</p>';
+    $x('accountRows').innerHTML=all.map(p=>`<tr><td>${esc(p.date)}</td><td>${esc(p.receipt||'—')}</td><td>${esc(p.event||p.type)}</td><td>${p.status==='anulado'?'<span class="pill cancelled">Anulado</span>':'<span class="pill ok">Activo</span>'}</td><td>${money(p.amount)}</td></tr>`).join('')||'<tr><td colspan="5">Sin movimientos para esta persona.</td></tr>';
+  }
+  function renderReports(){
+    const mode=$x('reportMode').value,sel=$x('reportPeriod'),old=sel.value;
+    const periods=mode==='month'? [...new Set([isoToday().slice(0,7),...db.payments.map(p=>p.date.slice(0,7))])].filter(x=>/^\d{4}-\d{2}$/.test(x)).sort().reverse():[...new Set([String(new Date().getFullYear()),...db.payments.map(p=>p.date.slice(0,4))])].sort().reverse();
+    sel.innerHTML=periods.map(p=>`<option value="${p}">${mode==='month'?monthLabel(p):p}</option>`).join('');if(periods.includes(old))sel.value=old;
+    const period=sel.value||periods[0]||String(new Date().getFullYear()),match=d=>mode==='month'?d.startsWith(period):d.startsWith(period);
+    const pays=activePayments().filter(p=>match(p.date)),inc=pays.reduce((a,p)=>a+Number(p.amount||0),0);
+    $x('reportIncome').textContent=money(inc);$x('reportCount').textContent=pays.length;
+    const groups=['cumples','cuchubal','varios'].map(t=>{const arr=pays.filter(p=>p.type===t);return `<tr><td>${({cumples:'Cumpleaños',cuchubal:'Cuchubal',varios:'Varios'})[t]}</td><td>${arr.length}</td><td>${money(arr.reduce((a,p)=>a+Number(p.amount||0),0))}</td></tr>`}).join('');
+    $x('reportBreakdown').innerHTML=`<table><thead><tr><th>Tipo de ingreso</th><th>Movimientos</th><th>Total</th></tr></thead><tbody>${groups}<tr><th>Total general</th><th>${pays.length}</th><th>${money(inc)}</th></tr></tbody></table>`;
+  }
+  function renderAudit(){
+    $x('auditRows').innerHTML=db.audit.map(a=>`<tr><td>${new Date(a.at).toLocaleString('es-GT')}</td><td><b>${esc(a.action)}</b></td><td>${esc(a.detail)}</td></tr>`).join('')||'<tr><td colspan="3">Todavía no hay modificaciones registradas desde la versión 2.0.</td></tr>';
+  }
+  function renderExtras(){
+    if(!$x('extra-calendario'))return;
+    if(current==='calendario')renderCalendar();
+    if(current==='cuenta')renderAccount();
+    if(current==='informes')renderReports();
+    if(current==='historial')renderAudit();
+  }
+  $x('eventDate').value=isoToday();$x('expenseDate').value=isoToday();
+  $x('eventForm').addEventListener('submit',e=>{e.preventDefault();db.events.push({id:Date.now(),title:$x('eventTitle').value.trim(),date:$x('eventDate').value,type:$x('eventType').value,detail:$x('eventDetail').value.trim()});$x('eventForm').reset();$x('eventDate').value=isoToday();save()});
+  $x('accountPerson').addEventListener('change',renderAccount);
+  $x('calendarYear').addEventListener('change',renderCalendar);
+  $x('reportMode').addEventListener('change',renderReports);$x('reportPeriod').addEventListener('change',renderReports);
+  $x('excelExport').onclick=()=>{
+    csvDownload('coperachas_movimientos.csv',[['Recibo','Estado','Tipo','Participante','Actividad','Fecha','Monto','Observacion'],...db.payments.map(p=>[p.receipt,p.status||'activo',p.type,p.person,p.event,p.date,p.amount,p.note])]);
+    csvDownload('coperachas_participantes.csv',[['Nombre','Cuota Cuchubal','Cuota Cumpleaños','Turno','Estado'],...db.participants.map(p=>[p.name,p.quota,p.quotaCumple,p.turn,p.active===false?'Inactivo':'Activo'])]);
+    csvDownload('coperachas_calendario.csv',[['Fecha','Actividad','Tipo','Detalle'],...db.events.map(e=>[e.date,e.title,e.type,e.detail])]);
+  };
+    if(!msg){alert('Primero prepara o escribe el mensaje.');return}
+    const url=phone?`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`:`https://wa.me/?text=${encodeURIComponent(msg)}`;
+    window.open(url,'_blank','noopener');
+  };
+  // Ensure newly added audit/expense/calendar records are included in existing JSON backups.
+  const oldExport=$x('exportBtn').onclick;
+  $x('exportBtn').onclick=()=>download('coperachas-teso-respaldo-'+isoToday()+'.json',JSON.stringify(db,null,2),'application/json');
+  // Extend existing reset/restore flows so the additional modules are reset safely.
+  const oldClear=$x('clearBtn').onclick;
+  $x('clearBtn').onclick=()=>{if(confirm('¿Borrar TODOS los registros, participantes, calendario e historial? Esta acción no se puede deshacer. Descarga primero un respaldo si deseas conservarlos.')){db={payments:[],people:[],participants:[],events:[],expenses:[],audit:[],participantSeq:1,seq:1};previous={payments:'[]',events:'[]'};save();resetPaymentForm();alert('Todos los registros fueron borrados.')}};
+  // Refresh added views whenever the user opens them.
+  renderExtras();
+})();
+</script>
+
+</body></html>
