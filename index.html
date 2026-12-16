@@ -404,7 +404,7 @@ render();renderSummary();renderParticipants();renderReceipts();
     <h1>🗓️ Calendario anual</h1><p class="muted">Organiza cumpleaños, turnos del Cuchubal y actividades. Los eventos se guardan en este dispositivo.</p>
     <div class="birthday-builder extra-form" style="margin:14px 0">
       <h2>🎁 Tarjeta de cumpleaños del Tesorito</h2>
-      <p class="help">Elegí al cumpleañero del día para crear una tarjeta con el capibara y una frase especial.</p>
+      <p class="help">Elegí cualquier participante con cumpleaños registrado para preparar su tarjeta con el capibara y una frase especial, incluso con anticipación.</p>
       <div class="extra-grid"><div><label for="birthdayCardPerson">Cumpleañero/a</label><select id="birthdayCardPerson"></select></div><div><label for="birthdayCardPhrase">Frase</label><select id="birthdayCardPhrase"><option value="auto">Elegir frase automáticamente</option><option value="bonita">Bonita y original</option><option value="divertida">Divertida</option><option value="corta">Cortita</option></select></div></div>
       <div id="birthdayCardPreview" class="birthday-preview"></div>
       <div class="extra-actions"><button type="button" class="primary" id="downloadBirthdayCard">🖼️ Descargar tarjetita PNG</button></div>
@@ -553,16 +553,22 @@ render();renderSummary();renderParticipants();renderReceipts();
     $x('homeBirthdayCardBtn').onclick=()=>switchTab('calendario');
   }
   function renderBirthdayCardBuilder(){
-    const people=birthdayPeople(); const sel=$x('birthdayCardPerson'); if(!sel)return;
+    const people=(db.participants||[]).filter(p=>p.active!==false&&birthdayMonthDay(p.birthDate));
+    const sel=$x('birthdayCardPerson'); if(!sel)return;
     const previous=sel.value;
-    sel.innerHTML=people.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')||'<option value="">Hoy no hay cumpleaños registrados</option>';
+    const monthNames=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    people.sort((a,b)=>birthdayMonthDay(a.birthDate).localeCompare(birthdayMonthDay(b.birthDate)));
+    sel.innerHTML=people.map(p=>{
+      const md=birthdayMonthDay(p.birthDate),[month,day]=md.split('-');
+      return `<option value="${p.id}">${esc(p.name)} · ${Number(day)} de ${monthNames[Number(month)-1]}</option>`;
+    }).join('')||'<option value="">No hay participantes con cumpleaños registrado</option>';
     if(people.some(p=>String(p.id)===previous))sel.value=previous;
     const p=people.find(x=>String(x.id)===sel.value)||people[0];
     const category=$x('birthdayCardPhrase').value||'auto';
-    $x('birthdayCardPreview').innerHTML=p?`<img src="${CAPYBARA_CARD_IMAGE}" alt="Capibara festivo"><h2>🎉 ¡Feliz cumpleaños, ${esc(p.name)}! 🎉</h2><p>${esc(birthdayPhrase(p,category))}</p><small>Con cariño, tus compañeros · COPERACHAS TESO 💜</small>`:'<p>No hay cumpleañeros registrados para hoy. Las tarjetas aparecerán automáticamente el día de su cumpleaños.</p>';
+    $x('birthdayCardPreview').innerHTML=p?`<img src="${CAPYBARA_CARD_IMAGE}" alt="Capibara festivo"><h2>🎉 ¡Feliz cumpleaños, ${esc(p.name)}! 🎉</h2><p>${esc(birthdayPhrase(p,category))}</p><small>Con cariño, tus compañeros · COPERACHAS TESO 💜</small>`:'<p>Agregá el día y mes de cumpleaños en Participantes para poder preparar una tarjeta.</p>';
   }
   function downloadBirthdayCard(){
-    const p=db.participants.find(x=>String(x.id)===$x('birthdayCardPerson').value); if(!p){alert('No hay un cumpleañero seleccionado para hoy.');return;}
+    const p=db.participants.find(x=>String(x.id)===$x('birthdayCardPerson').value); if(!p){alert('No hay un participante seleccionado. Registrá primero su día y mes de cumpleaños.');return;}
     const category=$x('birthdayCardPhrase').value||'auto',phrase=birthdayPhrase(p,category);
     const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1500;const ctx=canvas.getContext('2d');
     const grad=ctx.createLinearGradient(0,0,1200,1500);grad.addColorStop(0,'#fff0d2');grad.addColorStop(.52,'#f2e5ff');grad.addColorStop(1,'#e4f7f3');ctx.fillStyle=grad;ctx.fillRect(0,0,1200,1500);
