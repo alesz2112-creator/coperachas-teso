@@ -484,12 +484,30 @@ render();renderSummary();renderParticipants();renderReceipts();
       ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);rounded(18,18,W-36,H-36,38,'#fffefd','#e5d9f4');rounded(30,30,W-60,H-60,32,null,'#eee4fa');
       const confetti=['#f6bd4c','#f47791','#9b83cf','#45b9ad','#f6d9e8'];
       for(let i=0;i<44;i++){const xx=55+(i*137)%1090,yy=55+(i*83)%Math.max(120,H-100);ctx.save();ctx.translate(xx,yy);ctx.rotate(i*.37);ctx.fillStyle=confetti[i%5];ctx.globalAlpha=.7;if(i%3===0){ctx.beginPath();ctx.arc(0,0,5+(i%4),0,Math.PI*2);ctx.fill()}else ctx.fillRect(-3,-9,6,18);ctx.restore()}
-      // La capibara queda como única mascota; se elimina el cofre del encabezado.
+      // Mascota dinámica según la sección del estado de cuenta.
+      // Cumples: capibara de regalo y pastel. Cuchubal: capibara del cofre.
+      // Varios: mascota neutral del Tesorito.
       const loadArt=src=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src});
+      const accountMascotData = type==='cumples'
+        ? CAPYBARA_CUMPLES_DATA
+        : type==='cuchubal'
+          ? CAPYBARA_CUCHUBAL_DATA
+          : CAPYBARA_DATA;
       try{
-        const mascot=await loadArt(CAPYBARA_DATA);
+        const mascot=await loadArt(accountMascotData);
+        // Marco pastel para integrar la mascota sin invadir el título ni el borde.
+        const mascotHalo=ctx.createRadialGradient(1040,112,25,1040,112,125);
+        mascotHalo.addColorStop(0,'rgba(255,244,216,.95)');
+        mascotHalo.addColorStop(.72,'rgba(244,234,255,.72)');
+        mascotHalo.addColorStop(1,'rgba(244,234,255,0)');
+        ctx.fillStyle=mascotHalo;ctx.beginPath();ctx.arc(1040,112,125,0,Math.PI*2);ctx.fill();
         ctx.drawImage(mascot,945,25,190,190);
-      }catch(err){}
+        // Destellitos discretos a juego con la decoración de los comprobantes.
+        [[970,38,'#f6bd4c'],[1120,45,'#f47791'],[1138,190,'#45b9ad']].forEach(([sx,sy,color])=>{
+          ctx.save();ctx.translate(sx,sy);ctx.fillStyle=color;ctx.globalAlpha=.9;
+          ctx.beginPath();for(let k=0;k<8;k++){const a=-Math.PI/2+k*Math.PI/4,r=k%2===0?8:2.5,px=Math.cos(a)*r,py=Math.sin(a)*r;if(k===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)}ctx.closePath();ctx.fill();ctx.restore();
+        });
+      }catch(err){console.warn('No se pudo cargar la mascota del estado de cuenta:',err)}
       ctx.textAlign='center';ctx.fillStyle='#26365f';ctx.font='bold 55px Arial';ctx.fillText('COPERACHAS TESO',W/2,112);
       const tg=ctx.createLinearGradient(270,140,930,205);tg.addColorStop(0,'#ded6ff');tg.addColorStop(1,'#ffd9eb');rounded(278,145,644,66,24,tg);
       ctx.fillStyle='#24345f';ctx.font='bold 39px Arial';ctx.fillText('Estado de cuenta',W/2,190);
