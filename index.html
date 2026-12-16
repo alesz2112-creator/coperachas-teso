@@ -297,7 +297,7 @@ render();renderSummary();renderParticipants();renderReceipts();
   </section>
   <section id="extra-cuenta" class="extra-section hidden">
     <h1>💳 Control de pagos</h1><p class="muted">Consulta quién ya pagó y quién está pendiente. Este comprobante no muestra cantidades.</p>
-    <div class="extra-grid"><div><label>Sección</label><select id="accountType"><option value="cumples">🎂 Cumples</option><option value="cuchubal">🤝 Cuchubal</option></select></div><div><label>Mes a consultar</label><select id="accountMonth"></select></div></div>
+    <div class="extra-grid"><div><label>Sección</label><select id="accountType"><option value="cumples">🎂 Cumples</option><option value="cuchubal">🤝 Cuchubal</option><option value="varios">🎉 Varios</option></select></div><div><label>Mes a consultar</label><select id="accountMonth"></select></div></div>
     <div id="accountSummary"></div>
     <div class="extra-table-wrap"><table><thead><tr><th>Participante</th><th>Estado</th></tr></thead><tbody id="accountRows"></tbody></table></div>
     <div class="extra-actions"><button class="primary" id="accountPng">🖼️ Descargar estado de cuenta PNG</button></div>
@@ -366,6 +366,11 @@ render();renderSummary();renderParticipants();renderReceipts();
     cumples:['Alfis','Fide','Geova','Ingricita','Kendita','Lic. Edgar','Lic. Lucy','Luisito','Lusby','Mishell','Omar','Roland','Rony','Wendita'],
     cuchubal:['Alfis','Florecita','Geova','Kendita','Lic. Lucy','Luisito','Mishell','Omar','Pao','Wendita']
   };
+  // Varios no tiene una nómina fija: toma los participantes activos registrados en la app.
+  function rosterFor(type){
+    if(type==='varios') return db.participants.filter(p=>p.active!==false).map(p=>p.name);
+    return paymentRosters[type]||[];
+  }
   function personKey(name){
     let key=String(name||'').toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
     const aliases={liclucy:'lucy',lucy:'lucy',mish:'mishell',wendita:'wendy',wendy:'wendy',ingrid:'ingricita'};
@@ -373,14 +378,14 @@ render();renderSummary();renderParticipants();renderReceipts();
   }
   function accountRows(){
     const type=$x('accountType').value,month=$x('accountMonth').value;
-    return paymentRosters[type].map(name=>{
+    return rosterFor(type).map(name=>{
       const paid=activePayments().some(p=>p.type===type&&String(p.date||'').slice(0,7)===month&&personKey(p.person)===personKey(name));
       return {name,paid};
     });
   }
   function renderAccount(){
     const sel=$x('accountMonth'),old=sel.value;
-    const months=[...new Set([isoToday().slice(0,7),...db.payments.filter(p=>p.type==='cumples'||p.type==='cuchubal').map(p=>String(p.date||'').slice(0,7))])].filter(x=>/^\d{4}-\d{2}$/.test(x)).sort().reverse();
+    const months=[...new Set([isoToday().slice(0,7),...db.payments.filter(p=>p.type==='cumples'||p.type==='cuchubal'||p.type==='varios').map(p=>String(p.date||'').slice(0,7))])].filter(x=>/^\d{4}-\d{2}$/.test(x)).sort().reverse();
     sel.innerHTML=months.map(m=>`<option value="${m}">${monthLabel(m)}</option>`).join('');
     if(months.includes(old))sel.value=old;
     const rows=accountRows(),paid=rows.filter(r=>r.paid).length,pending=rows.length-paid;
@@ -388,17 +393,131 @@ render();renderSummary();renderParticipants();renderReceipts();
     $x('accountRows').innerHTML=rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${r.paid?'<span class="pill ok">Pagó</span>':'<span class="pill cancelled">Pendiente</span>'}</td></tr>`).join('');
   }
   function downloadAccountPng(){
-    const rows=accountRows(),type=$x('accountType').value,month=$x('accountMonth').value;
-    const title=type==='cumples'?'Estado de cuenta · Cumples':'Estado de cuenta · Cuchubal';
-    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
-    canvas.width=1000;canvas.height=220+rows.length*64;
-    const grad=ctx.createLinearGradient(0,0,1000,canvas.height);grad.addColorStop(0,'#fff0f5');grad.addColorStop(1,'#e8f8f6');ctx.fillStyle=grad;ctx.fillRect(0,0,canvas.width,canvas.height);
-    ctx.fillStyle='#263b5b';ctx.font='bold 38px Arial';ctx.fillText(title,48,62);
-    ctx.font='24px Arial';ctx.fillStyle='#64748b';ctx.fillText(monthLabel(month),48,105);
-    ctx.fillStyle='#ffffff';ctx.strokeStyle='#ead8df';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(35,135,930,rows.length*64+48,20);ctx.fill();ctx.stroke();
-    rows.forEach((r,i)=>{const y=180+i*64;ctx.fillStyle='#243b5b';ctx.font='bold 25px Arial';ctx.fillText(r.name,65,y);ctx.fillStyle=r.paid?'#16834b':'#b45365';ctx.font='bold 24px Arial';ctx.textAlign='right';ctx.fillText(r.paid?'Pagó':'Pendiente',930,y);ctx.textAlign='left';if(i<rows.length-1){ctx.strokeStyle='#eee4e8';ctx.beginPath();ctx.moveTo(60,y+23);ctx.lineTo(940,y+23);ctx.stroke();}});
-    ctx.fillStyle='#64748b';ctx.font='18px Arial';ctx.fillText('COPERACHAS TESO',48,canvas.height-22);
-    canvas.toBlob(blob=>{if(!blob){alert('No se pudo generar la imagen.');return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`estado-${type}-${month}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);},'image/png');
+    try{
+      const rows=accountRows();
+      const type=$x('accountType').value;
+      const month=$x('accountMonth').value;
+      const sectionName=({cumples:'Cumpleaños',cuchubal:'Cuchubal',varios:'Varios'})[type]||'Estado de cuenta';
+      const paid=rows.filter(r=>r.paid).length;
+      const pending=rows.length-paid;
+
+      const W=1200, pad=42, gap=20, colW=(W-pad*2-gap)/2;
+      const rowH=68, headerH=76, top=370;
+      const perCol=Math.ceil(rows.length/2);
+      const tableH=headerH+perCol*rowH;
+      const H=top+tableH+185;
+      const canvas=document.createElement('canvas');
+      const ctx=canvas.getContext('2d');
+      if(!ctx) throw new Error('No se pudo preparar la imagen.');
+      canvas.width=W; canvas.height=H;
+
+      // Fondo pastel.
+      const bg=ctx.createLinearGradient(0,0,W,H);
+      bg.addColorStop(0,'#fff0f5');
+      bg.addColorStop(.52,'#ffffff');
+      bg.addColorStop(1,'#e4f7f4');
+      ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+
+      // Tarjeta principal.
+      ctx.fillStyle='#ffffff';
+      ctx.strokeStyle='#e5d9f4';
+      ctx.lineWidth=4;
+      ctx.beginPath();
+      ctx.moveTo(38,26); ctx.lineTo(W-38,26); ctx.lineTo(W-18,46);
+      ctx.lineTo(W-18,H-46); ctx.lineTo(W-38,H-26);
+      ctx.lineTo(38,H-26); ctx.lineTo(18,H-46); ctx.lineTo(18,46);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Encabezado.
+      ctx.textAlign='center';
+      ctx.fillStyle='#263b68';
+      ctx.font='bold 48px Arial';
+      ctx.fillText('COPERACHAS TESO',W/2,100);
+      ctx.fillStyle='#ffffff';
+      ctx.beginPath(); ctx.moveTo(300,126); ctx.lineTo(900,126); ctx.lineTo(922,148);
+      ctx.lineTo(900,190); ctx.lineTo(300,190); ctx.lineTo(278,148); ctx.closePath();
+      const titleGrad=ctx.createLinearGradient(278,126,922,190);
+      titleGrad.addColorStop(0,'#ded6ff'); titleGrad.addColorStop(1,'#ffd9eb');
+      ctx.fillStyle=titleGrad; ctx.fill();
+      ctx.fillStyle='#24345f';
+      ctx.font='bold 38px Arial';
+      ctx.fillText('Estado de cuenta',W/2,171);
+
+      // Sección y mes.
+      ctx.textAlign='left';
+      ctx.fillStyle='#fff0f5';
+      ctx.beginPath(); ctx.roundRect?ctx.roundRect(68,225,500,92,24):ctx.rect(68,225,500,92); ctx.fill();
+      ctx.fillStyle='#293a68'; ctx.font='bold 38px Arial';
+      ctx.fillText(({cumples:'🎂 Cumpleaños',cuchubal:'🤝 Cuchubal',varios:'🎉 Varios'})[type]||sectionName,94,284);
+      ctx.fillStyle='#f1efff';
+      ctx.beginPath(); ctx.roundRect?ctx.roundRect(590,225,542,92,24):ctx.rect(590,225,542,92); ctx.fill();
+      ctx.fillStyle='#293a68'; ctx.font='bold 32px Arial';
+      ctx.fillText(monthLabel(month),620,282);
+
+      // Tablas en dos columnas.
+      const drawColumn=(items,x)=>{
+        const y0=top;
+        ctx.fillStyle='#e8e0ff';
+        ctx.beginPath(); ctx.roundRect?ctx.roundRect(x,y0,colW,headerH,18):ctx.rect(x,y0,colW,headerH); ctx.fill();
+        ctx.fillStyle='#27365f'; ctx.font='bold 27px Arial';
+        ctx.textAlign='left'; ctx.fillText('Participante',x+24,y0+48);
+        ctx.textAlign='right'; ctx.fillText('Estado',x+colW-24,y0+48);
+        items.forEach((r,i)=>{
+          const y=y0+headerH+i*rowH;
+          ctx.fillStyle=i%2===0?'#ffffff':'#fcfbff';
+          ctx.fillRect(x,y,colW,rowH);
+          ctx.strokeStyle='#e6e1ed'; ctx.lineWidth=1.5;
+          ctx.beginPath(); ctx.moveTo(x+12,y+rowH); ctx.lineTo(x+colW-12,y+rowH); ctx.stroke();
+          ctx.textAlign='left'; ctx.fillStyle='#26365f'; ctx.font='bold 25px Arial';
+          ctx.fillText(r.name,x+24,y+43);
+          const label=r.paid?'Pagó':'Pendiente';
+          const badgeW=r.paid?128:174, badgeH=42, bx=x+colW-24-badgeW, by=y+13;
+          ctx.fillStyle=r.paid?'#d9f8e7':'#ffe3eb';
+          ctx.beginPath(); ctx.roundRect?ctx.roundRect(bx,by,badgeW,badgeH,22):ctx.rect(bx,by,badgeW,badgeH); ctx.fill();
+          ctx.textAlign='center'; ctx.fillStyle=r.paid?'#087443':'#b42355';
+          ctx.font='bold 21px Arial'; ctx.fillText(label,bx+badgeW/2,by+28);
+        });
+        ctx.strokeStyle='#d9d1f0'; ctx.lineWidth=2;
+        ctx.strokeRect(x,y0,colW,headerH+items.length*rowH);
+      };
+      drawColumn(rows.slice(0,perCol),pad);
+      drawColumn(rows.slice(perCol),pad+colW+gap);
+
+      // Resumen sin cantidades monetarias.
+      const sy=top+tableH+42;
+      ctx.fillStyle='#f0eaff';
+      ctx.beginPath(); ctx.roundRect?ctx.roundRect(68,sy,W-136,94,24):ctx.rect(68,sy,W-136,94); ctx.fill();
+      const stats=[
+        {x:W/2-330,label:'Participantes',value:String(rows.length),color:'#4c55a8'},
+        {x:W/2,label:'Pagaron',value:String(paid),color:'#13a568'},
+        {x:W/2+330,label:'Pendientes',value:String(pending),color:'#e65383'}
+      ];
+      stats.forEach(s=>{
+        ctx.textAlign='center'; ctx.fillStyle=s.color; ctx.font='bold 32px Arial';
+        ctx.fillText(s.value,s.x,sy+40);
+        ctx.fillStyle='#26365f'; ctx.font='bold 22px Arial';
+        ctx.fillText(s.label,s.x,sy+70);
+      });
+      ctx.fillStyle='#78839a'; ctx.font='18px Arial'; ctx.textAlign='center';
+      ctx.fillText('COPERACHAS TESO · Control de pagos',W/2,H-48);
+
+      const filename=`estado-${type}-${month}.png`;
+      const saveUrl=url=>{
+        const a=document.createElement('a');
+        a.href=url; a.download=filename; a.style.display='none';
+        document.body.appendChild(a); a.click(); a.remove();
+      };
+      if(canvas.toBlob){
+        canvas.toBlob(blob=>{
+          if(!blob){saveUrl(canvas.toDataURL('image/png'));return;}
+          const url=URL.createObjectURL(blob); saveUrl(url);
+          setTimeout(()=>URL.revokeObjectURL(url),10000);
+        },'image/png');
+      }else saveUrl(canvas.toDataURL('image/png'));
+    }catch(err){
+      console.error('Error al descargar estado de cuenta:',err);
+      alert('No se pudo descargar el estado de cuenta. Probá nuevamente.');
+    }
   }
   function renderReports(){
     const mode=$x('reportMode').value,sel=$x('reportPeriod'),old=sel.value;
