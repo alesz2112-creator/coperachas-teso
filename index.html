@@ -420,7 +420,7 @@ render();renderSummary();renderParticipants();renderReceipts();
     </div>
     <div class="extra-form" style="margin-top:16px">
       <h2>🤝 Sorteo anual del Cuchubal</h2>
-      <p class="help">Asigná manualmente a cada participante el mes o beneficio que le corresponde. El sorteo se guarda por año y conserva los años anteriores. Son 14 turnos: enero a junio, Bono 14, julio a noviembre, aguinaldo y diciembre.</p>
+      <p class="help">Asigná manualmente el mes o beneficio a quienes participan en el Cuchubal. Solo aparecen participantes activos con cuota de Cuchubal mayor que Q0; quienes no participan quedan fuera del sorteo. Cada año se guarda por separado y conserva los sorteos anteriores. Son 14 turnos: enero a junio, Bono 14, julio a noviembre, aguinaldo y diciembre.</p>
       <div class="toolbar"><div><label for="cuchubalSortYear">Año del sorteo</label><select id="cuchubalSortYear"></select></div></div>
       <div class="extra-table-wrap"><table><thead><tr><th>Participante</th><th>Mes / beneficio del turno</th></tr></thead><tbody id="cuchubalTurnRows"></tbody></table></div>
       <div class="extra-actions"><button type="button" class="primary" id="saveCuchubalTurns">Guardar sorteo de este año</button></div>
@@ -585,7 +585,7 @@ render();renderSummary();renderParticipants();renderReceipts();
     yearSel.innerHTML=[...years].filter(Boolean).sort((a,b)=>b-a).map(y=>`<option value="${y}">${y}</option>`).join('');
     if(old&&years.has(Number(old))) yearSel.value=old;
     const year=Number(yearSel.value||currentYear);
-    const active=db.participants.filter(p=>p.active!==false);
+    const active=db.participants.filter(p=>p.active!==false&&Number(p.quota||0)>0);
     const saved=db.cuchubalTurns.filter(x=>Number(x.year)===year);
     $x('cuchubalTurnRows').innerHTML=active.map(p=>{
       const entry=saved.find(x=>Number(x.participantId)===Number(p.id));
