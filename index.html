@@ -186,6 +186,28 @@ async function receiptCanvas(p){
   x.strokeStyle=border;x.lineWidth=14;round(x,45,45,1110,1010,44);x.stroke();
   const confetti=[['#f6bd4c',105,125],['#f47791',1080,135],['#9b83cf',105,965],['#45b9ad',1080,965],['#f6bd4c',1015,100],['#f47791',185,980]];
   confetti.forEach(([color,a,b],i)=>{x.save();x.translate(a,b);x.rotate(i*.55);x.fillStyle=color;x.globalAlpha=.8;x.beginPath();x.arc(0,0,10,0,Math.PI*2);x.fill();x.restore()});
+
+  // Detalles festivos sutiles en las esquinas: pequeñas estrellas y confeti.
+  function sparkle(cx,cy,r,color){
+    x.save();x.translate(cx,cy);x.fillStyle=color;x.globalAlpha=.9;
+    x.beginPath();
+    for(let k=0;k<8;k++){
+      const a=-Math.PI/2+k*Math.PI/4;
+      const rr=k%2===0?r:r*.28;
+      const px=Math.cos(a)*rr,py=Math.sin(a)*rr;
+      if(k===0)x.moveTo(px,py);else x.lineTo(px,py);
+    }
+    x.closePath();x.fill();x.restore();
+  }
+  sparkle(330,105,13,'#f6bd4c');
+  sparkle(870,105,12,'#f47791');
+  sparkle(85,555,10,'#9b83cf');
+  sparkle(1115,555,10,'#45b9ad');
+  // Guirnalda ligera que enmarca el encabezado sin invadir el título.
+  x.save();x.strokeStyle='#eadcf7';x.lineWidth=3;x.setLineDash([3,13]);
+  x.beginPath();x.moveTo(285,305);x.quadraticCurveTo(600,325,915,305);x.stroke();
+  x.restore();
+
   // Mascota distinta según el tipo de aporte:
   // Cuchubal: capibara con cofre. Cumpleaños: capibara con regalo y pastel.
   // Varios: capibara con cofre como imagen general del Tesorito.
@@ -224,6 +246,10 @@ async function receiptCanvas(p){
      ['#45b9ad',478,245,7],['#9b83cf',725,245,8]].forEach(([color,cx,cy,r])=>{
       x.fillStyle=color;x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();
     });
+    // Acentos de brillo en el marco para que la ilustración se sienta integrada.
+    sparkle(475,165,12,'#f6bd4c');
+    sparkle(725,165,12,'#f47791');
+    sparkle(600,48,10,'#9b83cf');
     x.drawImage(mascot,505,65,190,190);
   }catch(err){}
   x.textAlign='center';x.fillStyle='#29365e';x.font='bold 58px Arial';x.fillText('COPERACHAS TESO',600,355);
@@ -238,7 +264,16 @@ async function receiptCanvas(p){
     x.fillStyle='#344268';x.font='30px Arial';let value=String(b??'—');if(value.length>34)value=value.slice(0,32)+'…';x.fillText(value,570,y);
     y+=78;
   });
+  // Remate inferior más cálido, con pequeños corazones y líneas decorativas.
+  const footerLine=x.createLinearGradient(360,0,840,0);
+  footerLine.addColorStop(0,'rgba(246,189,76,0)');
+  footerLine.addColorStop(.5,'#eadcf7');
+  footerLine.addColorStop(1,'rgba(69,185,173,0)');
+  x.fillStyle=footerLine;round(x,360,985,480,3,2);x.fill();
+  sparkle(285,1030,10,'#f47791');
+  sparkle(915,1030,10,'#f6bd4c');
   x.textAlign='center';x.fillStyle='#df6b65';x.font='bold 36px Arial';x.fillText('¡Gracias por aportar al Tesorito!',600,1030);
+  x.fillStyle='#9b83cf';x.font='18px Arial';x.fillText('UN APORTE CON CARIÑO',600,1060);
   return c;
 }
 function round(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
