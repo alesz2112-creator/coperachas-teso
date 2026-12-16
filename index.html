@@ -420,9 +420,9 @@ render();renderSummary();renderParticipants();renderReceipts();
     </div>
     <div class="extra-form" style="margin-top:16px">
       <h2>🤝 Sorteo anual del Cuchubal</h2>
-      <p class="help">Ingresá manualmente el número que salió en el sorteo. El orden se guarda por año y no modifica los años anteriores. Los turnos 1 a 12 se muestran de enero a diciembre.</p>
+      <p class="help">Asigná manualmente a cada participante el mes o beneficio que le corresponde. El sorteo se guarda por año y conserva los años anteriores. Son 14 turnos: enero a junio, Bono 14, julio a noviembre, aguinaldo y diciembre.</p>
       <div class="toolbar"><div><label for="cuchubalSortYear">Año del sorteo</label><select id="cuchubalSortYear"></select></div></div>
-      <div class="extra-table-wrap"><table><thead><tr><th>Participante</th><th>Número de turno (1–12)</th></tr></thead><tbody id="cuchubalTurnRows"></tbody></table></div>
+      <div class="extra-table-wrap"><table><thead><tr><th>Participante</th><th>Mes / beneficio del turno</th></tr></thead><tbody id="cuchubalTurnRows"></tbody></table></div>
       <div class="extra-actions"><button type="button" class="primary" id="saveCuchubalTurns">Guardar sorteo de este año</button></div>
       <div id="cuchubalTurnStatus" class="help"></div>
     </div>
@@ -577,6 +577,7 @@ render();renderSummary();renderParticipants();renderReceipts();
       const a=document.createElement('a');a.download='Feliz-cumpleanos-'+p.name.trim().replace(/[^a-z0-9]+/gi,'-')+'.png';a.href=canvas.toDataURL('image/png');a.click();
     };img.onerror=()=>alert('No se pudo preparar la imagen de la tarjeta.');img.src=CAPYBARA_CARD_IMAGE;
   }
+  const CUCHUBAL_TURNS=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Bono 14','Julio','Agosto','Septiembre','Octubre','Noviembre','Aguinaldo','Diciembre'];
   function renderTurnEditor(){
     const yearSel=$x('cuchubalSortYear'), currentYear=new Date().getFullYear();
     const years=new Set([currentYear,...db.cuchubalTurns.map(x=>Number(x.year))]);
@@ -588,7 +589,9 @@ render();renderSummary();renderParticipants();renderReceipts();
     const saved=db.cuchubalTurns.filter(x=>Number(x.year)===year);
     $x('cuchubalTurnRows').innerHTML=active.map(p=>{
       const entry=saved.find(x=>Number(x.participantId)===Number(p.id));
-      return `<tr><td>${esc(p.name)}</td><td><input type="number" min="1" max="12" step="1" inputmode="numeric" class="turn-year-input" data-turn-person="${p.id}" value="${entry?esc(entry.turn):''}" placeholder="1–12" style="max-width:110px"></td></tr>`;
+      const selected=entry?Number(entry.turn):0;
+      const options='<option value="">Seleccionar...</option>'+CUCHUBAL_TURNS.map((label,i)=>`<option value="${i+1}" ${selected===i+1?'selected':''}>${label}</option>`).join('');
+      return `<tr><td>${esc(p.name)}</td><td><select class="turn-year-input" data-turn-person="${p.id}" style="max-width:190px">${options}</select></td></tr>`;
     }).join('')||'<tr><td colspan="2">Agregá participantes activos para asignar los turnos.</td></tr>';
     $x('cuchubalTurnStatus').textContent=saved.length?`Este año ya tiene ${saved.length} turno(s) guardado(s). Podés editarlos y guardar de nuevo.`:'Todavía no hay sorteo guardado para este año.';
   }
@@ -610,7 +613,11 @@ render();renderSummary();renderParticipants();renderReceipts();
     const birthdays=db.participants.filter(p=>p.active!==false&&p.birthDate).map(p=>({date:birthdayDateForYear(p.birthDate,year),title:`🎂 Cumpleaños de ${p.name}`,type:'Cumpleaños',detail:'Cumpleaños anual',source:'birthday'})).filter(e=>e.date);
     const turns=db.cuchubalTurns.filter(x=>Number(x.year)===year).map(x=>{
       const person=db.participants.find(p=>Number(p.id)===Number(x.participantId));
-      return person?{date:`${year}-${String(x.turn).padStart(2,'0')}-01`,title:`🤝 Turno ${x.turn} · ${person.name}`,type:'Cuchubal',detail:`Turno ${x.turn} del sorteo ${year}`,source:'turn'}:null;
+      const index=Number(x.turn)-1,label=CUCHUBAL_TURNS[index];
+      const monthByTurn=[1,2,3,4,5,6,6,7,8,9,10,11,12,12];
+      const dayByTurn=[1,1,1,1,1,1,30,1,1,1,1,1,15,1];
+      const month=monthByTurn[index],day=dayByTurn[index];
+      return person&&label&&month?{date:`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,title:`🤝 ${label} · ${person.name}`,type:'Cuchubal',detail:`${label} · sorteo ${year}`,source:'turn'}:null;
     }).filter(Boolean);
     const manual=db.events.filter(e=>String(e.date||'').startsWith(String(year))).map(e=>({...e,source:'manual'}));
     const allEvents=[...manual,...birthdays,...turns].sort((a,b)=>a.date.localeCompare(b.date));
@@ -767,7 +774,7 @@ render();renderSummary();renderParticipants();renderReceipts();
       const value=input.value.trim();
       if(!value) continue;
       const turn=Number(value);
-      if(!Number.isInteger(turn)||turn<1||turn>12){alert('Los números de turno deben ser del 1 al 12.');input.focus();return;}
+      if(!Number.isInteger(turn)||turn<1||turn>14){alert('Seleccioná un mes o beneficio válido del sorteo.');input.focus();return;}
       entries.push({year,participantId:Number(input.dataset.turnPerson),turn});
     }
     const duplicates=entries.map(x=>x.turn).filter((v,i,a)=>a.indexOf(v)!==i);
