@@ -513,16 +513,16 @@ render();renderSummary();renderParticipants();renderReceipts();
     if(current==='informes')renderReports();
     if(current==='historial')renderAudit();
   }
-  $x('eventDate').value=isoToday();$x('expenseDate').value=isoToday();
+  $x('eventDate').value=isoToday();
   $x('eventForm').addEventListener('submit',e=>{e.preventDefault();db.events.push({id:Date.now(),title:$x('eventTitle').value.trim(),date:$x('eventDate').value,type:$x('eventType').value,detail:$x('eventDetail').value.trim()});$x('eventForm').reset();$x('eventDate').value=isoToday();save()});
-  $x('accountType').addEventListener('change',renderAccount);$x('accountMonth').addEventListener('change',renderAccount);$x('accountPng').onclick=downloadAccountPng;
+  $x('accountType').addEventListener('change',renderAccount);$x('accountMonth').addEventListener('change',renderAccount);if($x('accountPng'))$x('accountPng').addEventListener('click',downloadAccountPng);
   $x('calendarYear').addEventListener('change',renderCalendar);
   $x('reportMode').addEventListener('change',renderReports);$x('reportPeriod').addEventListener('change',renderReports);
-  $x('excelExport').onclick=()=>{
+  if($x('excelExport'))$x('excelExport').addEventListener('click',()=>{
     csvDownload('coperachas_movimientos.csv',[['Recibo','Estado','Tipo','Participante','Actividad','Fecha','Monto','Observacion'],...db.payments.map(p=>[p.receipt,p.status||'activo',p.type,p.person,p.event,p.date,p.amount,p.note])]);
     csvDownload('coperachas_participantes.csv',[['Nombre','Cuota Cuchubal','Cuota Cumpleaños','Turno','Estado'],...db.participants.map(p=>[p.name,p.quota,p.quotaCumple,p.turn,p.active===false?'Inactivo':'Activo'])]);
     csvDownload('coperachas_calendario.csv',[['Fecha','Actividad','Tipo','Detalle'],...db.events.map(e=>[e.date,e.title,e.type,e.detail])]);
-  };
+  });
   // Ensure newly added audit/expense/calendar records are included in existing JSON backups.
   const oldExport=$x('exportBtn').onclick;
   $x('exportBtn').onclick=()=>download('coperachas-teso-respaldo-'+isoToday()+'.json',JSON.stringify(db,null,2),'application/json');
@@ -533,5 +533,3 @@ render();renderSummary();renderParticipants();renderReceipts();
   renderExtras();
 })();
 </script>
-
-</body></html>
