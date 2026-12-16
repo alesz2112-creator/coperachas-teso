@@ -158,7 +158,7 @@ main{max-width:none;margin:22px 28px 22px 252px;padding:0 14px}
 <div class="grid"><div><h2 id="participantFormTitle">Agregar participante</h2>
 <form id="participantForm"><input type="hidden" id="participantId">
 <label for="participantName">Nombre del colaborador</label><input id="participantName" required placeholder="Nombre y apellido"><label for="participantBirthDate">Cumpleaños (día y mes)</label><input id="participantBirthDate" type="text" inputmode="numeric" maxlength="5" pattern="(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])" placeholder="DD-MM · Ej. 15-08"><div class="help">No necesitamos el año de nacimiento. Solo el día y el mes para mostrar su cumpleaños cada año.</div>
-<label for="participantQuota">Cuota del Cuchubal (Q)</label><input id="participantQuota" type="number" min="0" step=".01" placeholder="Ej. 500"><label for="participantBirthdayQuota">Cuota de Cumpleaños (Q)</label><input id="participantBirthdayQuota" type="number" min="0" step=".01" placeholder="Ej. 50"><div class="help">Estas cuotas se usan como aporte esperado mensual para calcular pendientes.</div>
+<label for="participantQuota">Cuota del Cuchubal (Q)</label><input id="participantQuota" type="number" min="0" step=".01" placeholder="Ej. 500"><label for="participantBirthdayQuota">Cuota de Cumpleaños (Q)</label><input id="participantBirthdayQuota" type="number" min="0" step=".01" placeholder="Ej. 50"><div class="help">Dejá la cuota en 0 o vacía si la persona no participa en ese cobro. No se le calcularán pendientes en esa categoría.</div>
 <label for="participantTurn">Turno / número general (opcional)</label><input id="participantTurn" placeholder="Dato de referencia"><div class="help">El número oficial de cada sorteo anual se asigna en Calendario y queda guardado por año.</div>
 <label for="participantNote">Observación (opcional)</label><input id="participantNote" placeholder="Nota sobre el participante">
 <div class="actions"><button class="primary" type="submit" id="participantSave">Guardar participante</button><button class="secondary" type="button" id="participantCancel">Cancelar edición</button></div></form></div>
@@ -168,6 +168,21 @@ main{max-width:none;margin:22px 28px 22px 252px;padding:0 14px}
 </main>
 <footer>COPERACHAS TESO · Aplicación local. No se envían datos a servidores.</footer>
 <script>
+function birthdayMonthDay(value){
+  const v=String(value||'').trim();
+  let day,month;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(v)){const parts=v.split('-');month=parts[1];day=parts[2];}
+  else if(/^(0[1-9]|[12]\d|3[01])-(0[1-9]|1[0-2])$/.test(v)){[day,month]=v.split('-');}
+  else return '';
+  const d=Number(day),m=Number(month),max=new Date(2000,m,0).getDate();
+  return d>=1&&d<=max?`${month}-${day}`:'';
+}
+function birthdayInputValue(value){
+  const md=birthdayMonthDay(value);
+  return md?`${md.slice(3,5)}-${md.slice(0,2)}`:'';
+}
+
+
 const KEY='tesorito_v1';
 let db=load(), current='cumples';
 const $=id=>document.getElementById(id);
