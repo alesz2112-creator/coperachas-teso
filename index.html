@@ -398,7 +398,7 @@ render();renderSummary();renderParticipants();renderReceipts();
       const sectionName=({cumples:'Cumples',cuchubal:'Cuchubal',varios:'Varios'})[type]||'Estado de cuenta';
       const paid=rows.filter(r=>r.paid).length,pending=rows.length-paid;
       const W=1200,pad=42,gap=20,colW=(W-pad*2-gap)/2,rowH=82,headerH=78,top=390;
-      const perCol=Math.ceil(rows.length/2),tableH=headerH+perCol*rowH,H=top+tableH+210;
+      const perCol=Math.ceil(rows.length/2),tableH=headerH+perCol*rowH,H=top+tableH+350;
       const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
       const ctx=canvas.getContext('2d');if(!ctx)throw new Error('No se pudo preparar la imagen.');
       const rounded=(x,y,w,h,r,fill,stroke)=>{
