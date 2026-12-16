@@ -1,10 +1,12 @@
 {
   "name": "COPERACHAS TESO",
-  "short_name": "Tesorito",
+  "short_name": "Coperachas",
+  "description": "Control de coperachas, cumpleaños y Cuchubal.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#faf7f0",
-  "theme_color": "#182943",
+  "background_color": "#faf6ee",
+  "theme_color": "#e8e1ec",
   "icons": [
     {
       "src": "./icon-192.png",
