@@ -201,7 +201,30 @@ async function receiptCanvas(p){
       im.onerror=reject;
       im.src=mascotData;
     });
-    x.drawImage(mascot,930,45,205,205);
+    // Presentación central de la mascota: marco suave, halo y adornos,
+    // dejando aire suficiente respecto del borde exterior del comprobante.
+    const halo=x.createRadialGradient(600,165,35,600,165,155);
+    halo.addColorStop(0,'#fff4d8');
+    halo.addColorStop(.72,'#f4eaff');
+    halo.addColorStop(1,'rgba(244,234,255,0)');
+    x.fillStyle=halo;
+    x.beginPath();x.arc(600,165,155,0,Math.PI*2);x.fill();
+
+    const mascotFrame=x.createLinearGradient(430,55,770,285);
+    mascotFrame.addColorStop(0,'#fff1cf');
+    mascotFrame.addColorStop(.52,'#f9e8f5');
+    mascotFrame.addColorStop(1,'#e4f8f3');
+    x.fillStyle=mascotFrame;
+    round(x,455,55,290,235,38);x.fill();
+    x.strokeStyle='#eadcf7';x.lineWidth=5;
+    round(x,455,55,290,235,38);x.stroke();
+
+    // Pequeños destellos decorativos alrededor de la ilustración.
+    [['#f6bd4c',485,92,9],['#f47791',715,105,8],
+     ['#45b9ad',478,245,7],['#9b83cf',725,245,8]].forEach(([color,cx,cy,r])=>{
+      x.fillStyle=color;x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();
+    });
+    x.drawImage(mascot,505,65,190,190);
   }catch(err){}
   x.textAlign='center';x.fillStyle='#29365e';x.font='bold 58px Arial';x.fillText('COPERACHAS TESO',600,355);
   x.fillStyle='#d18b27';x.font='bold 36px Arial';x.fillText('COMPROBANTE DE APORTE',600,410);
