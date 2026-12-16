@@ -401,122 +401,90 @@ render();renderSummary();renderParticipants();renderReceipts();
       const paid=rows.filter(r=>r.paid).length;
       const pending=rows.length-paid;
 
-      const W=1200, pad=42, gap=20, colW=(W-pad*2-gap)/2;
-      const rowH=68, headerH=76, top=370;
+      const W=1200,pad=42,gap=20,colW=(W-pad*2-gap)/2;
+      const rowH=68,headerH=76,top=370;
       const perCol=Math.ceil(rows.length/2);
       const tableH=headerH+perCol*rowH;
       const H=top+tableH+185;
       const canvas=document.createElement('canvas');
+      canvas.width=W; canvas.height=H;
       const ctx=canvas.getContext('2d');
       if(!ctx) throw new Error('No se pudo preparar la imagen.');
-      canvas.width=W; canvas.height=H;
 
-      // Fondo pastel.
       const bg=ctx.createLinearGradient(0,0,W,H);
-      bg.addColorStop(0,'#fff0f5');
-      bg.addColorStop(.52,'#ffffff');
-      bg.addColorStop(1,'#e4f7f4');
+      bg.addColorStop(0,'#fff0f5'); bg.addColorStop(.52,'#ffffff'); bg.addColorStop(1,'#e4f7f4');
       ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
 
-      // Tarjeta principal.
-      ctx.fillStyle='#ffffff';
-      ctx.strokeStyle='#e5d9f4';
-      ctx.lineWidth=4;
-      ctx.beginPath();
-      ctx.moveTo(38,26); ctx.lineTo(W-38,26); ctx.lineTo(W-18,46);
-      ctx.lineTo(W-18,H-46); ctx.lineTo(W-38,H-26);
-      ctx.lineTo(38,H-26); ctx.lineTo(18,H-46); ctx.lineTo(18,46);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='#ffffff'; ctx.strokeStyle='#e5d9f4'; ctx.lineWidth=4;
+      ctx.beginPath(); ctx.moveTo(38,26); ctx.lineTo(W-38,26); ctx.lineTo(W-18,46);
+      ctx.lineTo(W-18,H-46); ctx.lineTo(W-38,H-26); ctx.lineTo(38,H-26);
+      ctx.lineTo(18,H-46); ctx.lineTo(18,46); ctx.closePath(); ctx.fill(); ctx.stroke();
 
-      // Encabezado.
-      ctx.textAlign='center';
-      ctx.fillStyle='#263b68';
-      ctx.font='bold 48px Arial';
+      ctx.textAlign='center'; ctx.fillStyle='#263b68'; ctx.font='bold 48px Arial';
       ctx.fillText('COPERACHAS TESO',W/2,100);
-      ctx.fillStyle='#ffffff';
-      ctx.beginPath(); ctx.moveTo(300,126); ctx.lineTo(900,126); ctx.lineTo(922,148);
-      ctx.lineTo(900,190); ctx.lineTo(300,190); ctx.lineTo(278,148); ctx.closePath();
       const titleGrad=ctx.createLinearGradient(278,126,922,190);
       titleGrad.addColorStop(0,'#ded6ff'); titleGrad.addColorStop(1,'#ffd9eb');
-      ctx.fillStyle=titleGrad; ctx.fill();
-      ctx.fillStyle='#24345f';
-      ctx.font='bold 38px Arial';
+      ctx.fillStyle=titleGrad; ctx.fillRect(278,126,644,64);
+      ctx.fillStyle='#24345f'; ctx.font='bold 38px Arial';
       ctx.fillText('Estado de cuenta',W/2,171);
 
-      // Sección y mes.
-      ctx.textAlign='left';
-      ctx.fillStyle='#fff0f5';
-      ctx.beginPath(); ctx.roundRect?ctx.roundRect(68,225,500,92,24):ctx.rect(68,225,500,92); ctx.fill();
+      ctx.textAlign='left'; ctx.fillStyle='#fff0f5'; ctx.fillRect(68,225,500,92);
       ctx.fillStyle='#293a68'; ctx.font='bold 38px Arial';
-      ctx.fillText(({cumples:'🎂 Cumpleaños',cuchubal:'🤝 Cuchubal',varios:'🎉 Varios'})[type]||sectionName,94,284);
-      ctx.fillStyle='#f1efff';
-      ctx.beginPath(); ctx.roundRect?ctx.roundRect(590,225,542,92,24):ctx.rect(590,225,542,92); ctx.fill();
+      ctx.fillText(sectionName,94,284);
+      ctx.fillStyle='#f1efff'; ctx.fillRect(590,225,542,92);
       ctx.fillStyle='#293a68'; ctx.font='bold 32px Arial';
       ctx.fillText(monthLabel(month),620,282);
 
-      // Tablas en dos columnas.
       const drawColumn=(items,x)=>{
-        const y0=top;
-        ctx.fillStyle='#e8e0ff';
-        ctx.beginPath(); ctx.roundRect?ctx.roundRect(x,y0,colW,headerH,18):ctx.rect(x,y0,colW,headerH); ctx.fill();
-        ctx.fillStyle='#27365f'; ctx.font='bold 27px Arial';
-        ctx.textAlign='left'; ctx.fillText('Participante',x+24,y0+48);
-        ctx.textAlign='right'; ctx.fillText('Estado',x+colW-24,y0+48);
+        ctx.fillStyle='#e8e0ff'; ctx.fillRect(x,top,colW,headerH);
+        ctx.fillStyle='#27365f'; ctx.font='bold 27px Arial'; ctx.textAlign='left';
+        ctx.fillText('Participante',x+24,top+48);
+        ctx.textAlign='right'; ctx.fillText('Estado',x+colW-24,top+48);
         items.forEach((r,i)=>{
-          const y=y0+headerH+i*rowH;
-          ctx.fillStyle=i%2===0?'#ffffff':'#fcfbff';
-          ctx.fillRect(x,y,colW,rowH);
+          const y=top+headerH+i*rowH;
+          ctx.fillStyle=i%2===0?'#ffffff':'#fcfbff'; ctx.fillRect(x,y,colW,rowH);
           ctx.strokeStyle='#e6e1ed'; ctx.lineWidth=1.5;
           ctx.beginPath(); ctx.moveTo(x+12,y+rowH); ctx.lineTo(x+colW-12,y+rowH); ctx.stroke();
           ctx.textAlign='left'; ctx.fillStyle='#26365f'; ctx.font='bold 25px Arial';
           ctx.fillText(r.name,x+24,y+43);
-          const label=r.paid?'Pagó':'Pendiente';
-          const badgeW=r.paid?128:174, badgeH=42, bx=x+colW-24-badgeW, by=y+13;
-          ctx.fillStyle=r.paid?'#d9f8e7':'#ffe3eb';
-          ctx.beginPath(); ctx.roundRect?ctx.roundRect(bx,by,badgeW,badgeH,22):ctx.rect(bx,by,badgeW,badgeH); ctx.fill();
+          const label=r.paid?'Pagó':'Pendiente',bw=r.paid?128:174,bh=42,bx=x+colW-24-bw,by=y+13;
+          ctx.fillStyle=r.paid?'#d9f8e7':'#ffe3eb'; ctx.fillRect(bx,by,bw,bh);
           ctx.textAlign='center'; ctx.fillStyle=r.paid?'#087443':'#b42355';
-          ctx.font='bold 21px Arial'; ctx.fillText(label,bx+badgeW/2,by+28);
+          ctx.font='bold 21px Arial'; ctx.fillText(label,bx+bw/2,by+28);
         });
         ctx.strokeStyle='#d9d1f0'; ctx.lineWidth=2;
-        ctx.strokeRect(x,y0,colW,headerH+items.length*rowH);
+        ctx.strokeRect(x,top,colW,headerH+items.length*rowH);
       };
       drawColumn(rows.slice(0,perCol),pad);
       drawColumn(rows.slice(perCol),pad+colW+gap);
 
-      // Resumen sin cantidades monetarias.
       const sy=top+tableH+42;
-      ctx.fillStyle='#f0eaff';
-      ctx.beginPath(); ctx.roundRect?ctx.roundRect(68,sy,W-136,94,24):ctx.rect(68,sy,W-136,94); ctx.fill();
-      const stats=[
+      ctx.fillStyle='#f0eaff'; ctx.fillRect(68,sy,W-136,94);
+      [
         {x:W/2-330,label:'Participantes',value:String(rows.length),color:'#4c55a8'},
         {x:W/2,label:'Pagaron',value:String(paid),color:'#13a568'},
         {x:W/2+330,label:'Pendientes',value:String(pending),color:'#e65383'}
-      ];
-      stats.forEach(s=>{
+      ].forEach(s=>{
         ctx.textAlign='center'; ctx.fillStyle=s.color; ctx.font='bold 32px Arial';
         ctx.fillText(s.value,s.x,sy+40);
-        ctx.fillStyle='#26365f'; ctx.font='bold 22px Arial';
-        ctx.fillText(s.label,s.x,sy+70);
+        ctx.fillStyle='#26365f'; ctx.font='bold 22px Arial'; ctx.fillText(s.label,s.x,sy+70);
       });
       ctx.fillStyle='#78839a'; ctx.font='18px Arial'; ctx.textAlign='center';
       ctx.fillText('COPERACHAS TESO · Control de pagos',W/2,H-48);
 
-      const filename=`estado-${type}-${month}.png`;
-      const saveUrl=url=>{
-        const a=document.createElement('a');
-        a.href=url; a.download=filename; a.style.display='none';
-        document.body.appendChild(a); a.click(); a.remove();
-      };
-      if(canvas.toBlob){
-        canvas.toBlob(blob=>{
-          if(!blob){saveUrl(canvas.toDataURL('image/png'));return;}
-          const url=URL.createObjectURL(blob); saveUrl(url);
-          setTimeout(()=>URL.revokeObjectURL(url),10000);
-        },'image/png');
-      }else saveUrl(canvas.toDataURL('image/png'));
+      // Synchronous data URL download preserves the browser's click activation.
+      const dataUrl=canvas.toDataURL('image/png');
+      if(!dataUrl || dataUrl==='data:,') throw new Error('El navegador no pudo crear el PNG.');
+      const a=document.createElement('a');
+      a.href=dataUrl;
+      a.download=`estado-${type}-${month}.png`;
+      a.style.display='none';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     }catch(err){
       console.error('Error al descargar estado de cuenta:',err);
-      alert('No se pudo descargar el estado de cuenta. Probá nuevamente.');
+      alert('No se pudo descargar el PNG. Si el navegador pregunta, permití las descargas de este sitio.');
     }
   }
   function renderReports(){
