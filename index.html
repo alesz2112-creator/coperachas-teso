@@ -300,7 +300,7 @@ render();renderSummary();renderParticipants();renderReceipts();
     <div class="extra-grid"><div><label>Sección</label><select id="accountType"><option value="cumples">🎂 Cumples</option><option value="cuchubal">🤝 Cuchubal</option><option value="varios">🎉 Varios</option></select></div><div><label>Mes a consultar</label><select id="accountMonth"></select></div></div>
     <div id="accountSummary"></div>
     <div class="extra-table-wrap"><table><thead><tr><th>Participante</th><th>Estado</th></tr></thead><tbody id="accountRows"></tbody></table></div>
-    <div class="extra-actions"><button class="primary" id="accountPng">🖼️ Descargar estado de cuenta PNG</button></div>
+    <div class="extra-actions"><button type="button" class="primary" id="accountPng">🖼️ Descargar estado de cuenta PNG</button></div>
   </section>
   <section id="extra-informes" class="extra-section hidden">
     <h1>📊 Informes mensuales y anuales</h1><p class="muted">Consulta los ingresos registrados por período. Los pagos anulados no se incluyen en los totales.</p>
@@ -472,16 +472,22 @@ render();renderSummary();renderParticipants();renderReceipts();
       ctx.fillStyle='#78839a'; ctx.font='18px Arial'; ctx.textAlign='center';
       ctx.fillText('COPERACHAS TESO · Control de pagos',W/2,H-48);
 
-      // Synchronous data URL download preserves the browser's click activation.
-      const dataUrl=canvas.toDataURL('image/png');
-      if(!dataUrl || dataUrl==='data:,') throw new Error('El navegador no pudo crear el PNG.');
-      const a=document.createElement('a');
-      a.href=dataUrl;
-      a.download=`estado-${type}-${month}.png`;
-      a.style.display='none';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      // Descarga mediante Blob: más compatible que descargar una URL data:.
+      canvas.toBlob(blob=>{
+        if(!blob){
+          alert('No se pudo crear la imagen PNG. Probá nuevamente.');
+          return;
+        }
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a');
+        a.href=url;
+        a.download=`estado-${type}-${month||'sin-mes'}.png`;
+        a.style.display='none';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),1500);
+      },'image/png');
     }catch(err){
       console.error('Error al descargar estado de cuenta:',err);
       alert('No se pudo descargar el PNG. Si el navegador pregunta, permití las descargas de este sitio.');
@@ -509,7 +515,7 @@ render();renderSummary();renderParticipants();renderReceipts();
   }
   $x('eventDate').value=isoToday();$x('expenseDate').value=isoToday();
   $x('eventForm').addEventListener('submit',e=>{e.preventDefault();db.events.push({id:Date.now(),title:$x('eventTitle').value.trim(),date:$x('eventDate').value,type:$x('eventType').value,detail:$x('eventDetail').value.trim()});$x('eventForm').reset();$x('eventDate').value=isoToday();save()});
-  $x('accountType').addEventListener('change',renderAccount);$x('accountMonth').addEventListener('change',renderAccount);$x('accountPng').addEventListener('click',downloadAccountPng);
+  $x('accountType').addEventListener('change',renderAccount);$x('accountMonth').addEventListener('change',renderAccount);$x('accountPng').onclick=downloadAccountPng;
   $x('calendarYear').addEventListener('change',renderCalendar);
   $x('reportMode').addEventListener('change',renderReports);$x('reportPeriod').addEventListener('change',renderReports);
   $x('excelExport').onclick=()=>{
