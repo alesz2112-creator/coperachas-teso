@@ -916,10 +916,40 @@ render();renderSummary();renderParticipants();renderReceipts();
  async function refreshSession(){if(!session?.refresh_token)return false;try{const x=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:session.refresh_token})});x.expires_at=Math.floor(Date.now()/1000)+Number(x.expires_in||3600);saveSession(x);return true}catch(e){session=null;localStorage.removeItem(SESSION_KEY);return false}}
  async function validToken(){if(!session?.access_token)return false;if(session.expires_at&&Date.now()/1000>session.expires_at-60)return refreshSession();return true}
  async function signIn(email,password){const x=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})});x.expires_at=Math.floor(Date.now()/1000)+Number(x.expires_in||3600);saveSession(x)}
+ async function updateRecoveryPassword(accessToken,password){await api('/auth/v1/user',{method:'PUT',body:JSON.stringify({password})},accessToken)}
  async function writeCloud(data){if(!await validToken())throw new Error('La sesión venció. Ingresá nuevamente.');const row={owner_id:session.user.id,data,updated_at:new Date().toISOString()};await api('/rest/v1/app_state?on_conflict=owner_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(row)},session.access_token);setStatus('Cambios guardados en la nube',true)}
  async function loadCloud(){if(!await validToken())throw new Error('La sesión venció. Ingresá nuevamente.');const uid=session.user.id;const rows=await api('/rest/v1/app_state?owner_id=eq.'+encodeURIComponent(uid)+'&select=owner_id,data,updated_at',{},session.access_token);if(rows?.length){db=rows[0].data;localStorage.setItem('tesorito_v1',JSON.stringify(db));render();renderSummary();renderParticipants();renderReceipts();setStatus('Sincronizado con Supabase',true)}else{await writeCloud(localData());setStatus('Respaldo local copiado a Supabase',true)}ready=true;window.cloudReady=true;gate.classList.add('hidden')}
  window.queueCloudSync=function(){if(!ready||!session)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>{const snapshot=JSON.parse(JSON.stringify(db));syncChain=syncChain.then(()=>writeCloud(snapshot)).catch(e=>setStatus('Error al sincronizar: '+e.message))},700)};
- el('cloudLoginForm').addEventListener('submit',async e=>{e.preventDefault();const b=el('cloudLoginBtn');b.disabled=true;b.textContent='Ingresando…';msg.textContent='';try{await signIn(el('cloudEmail').value.trim(),el('cloudPassword').value);el('cloudPassword').value='';await loadCloud()}catch(err){msg.textContent='No se pudo ingresar: '+err.message;setStatus('No conectado')}finally{b.disabled=false;b.textContent='Ingresar y sincronizar'}});
+ // Supabase password-recovery links return tokens in the URL hash.
+ const hashParams=new URLSearchParams(location.hash.replace(/^#/,''));
+ const recoveryToken=hashParams.get('access_token');
+ const recoveryType=hashParams.get('type');
+ if(recoveryToken && recoveryType==='recovery'){
+   const loginForm=el('cloudLoginForm');
+   loginForm.style.display='none';
+   const recovery=document.createElement('form');
+   recovery.id='cloudRecoveryForm';
+   recovery.innerHTML='<h3 style="margin:18px 0 8px;color:#35415f">Crear contraseña nueva</h3><label for="newCloudPassword">Nueva contraseña</label><input id="newCloudPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="Mínimo 8 caracteres"><label for="confirmCloudPassword">Confirmar contraseña</label><input id="confirmCloudPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="Repetí tu contraseña"><button id="cloudRecoveryBtn" type="submit">Guardar contraseña nueva</button>';
+   loginForm.insertAdjacentElement('afterend',recovery);
+   msg.textContent='';
+   recovery.addEventListener('submit',async ev=>{
+     ev.preventDefault();
+     const pass=el('newCloudPassword').value,confirmPass=el('confirmCloudPassword').value,btn=el('cloudRecoveryBtn');
+     if(pass.length<8){msg.textContent='La contraseña debe tener al menos 8 caracteres.';return}
+     if(pass!==confirmPass){msg.textContent='Las contraseñas no coinciden.';return}
+     btn.disabled=true;btn.textContent='Guardando…';msg.textContent='';
+     try{
+       await updateRecoveryPassword(recoveryToken,pass);
+       history.replaceState(null,document.title,location.pathname+location.search);
+       recovery.remove();loginForm.style.display='';
+       msg.textContent='¡Contraseña actualizada! Ahora ingresá con tu correo y tu nueva contraseña.';
+       setStatus('Contraseña actualizada',true);
+     }catch(err){msg.textContent='No se pudo actualizar la contraseña: '+err.message;setStatus('No se pudo actualizar')}
+     finally{btn.disabled=false;btn.textContent='Guardar contraseña nueva'}
+   });
+ }else{
+   el('cloudLoginForm').addEventListener('submit',async e=>{e.preventDefault();const b=el('cloudLoginBtn');b.disabled=true;b.textContent='Ingresando…';msg.textContent='';try{await signIn(el('cloudEmail').value.trim(),el('cloudPassword').value);el('cloudPassword').value='';await loadCloud()}catch(err){msg.textContent='No se pudo ingresar: '+err.message;setStatus('No conectado')}finally{b.disabled=false;b.textContent='Ingresar y sincronizar'}});
+ }
  el('cloudSyncBtn').addEventListener('click',async()=>{try{setStatus('Sincronizando…');await writeCloud(db)}catch(e){setStatus('Error: '+e.message)}});
  el('cloudLogoutBtn').addEventListener('click',()=>{if(confirm('¿Cerrar sesión? Los datos locales se conservarán.')){session=null;ready=false;window.cloudReady=false;localStorage.removeItem(SESSION_KEY);gate.classList.remove('hidden');setStatus('Sesión cerrada')}});
  window.addEventListener('online',()=>window.queueCloudSync());session=readSession();if(session){loadCloud().catch(e=>{console.warn(e);session=null;localStorage.removeItem(SESSION_KEY);gate.classList.remove('hidden');setStatus('Iniciá sesión para sincronizar')})}else{gate.classList.remove('hidden');setStatus('Sesión no iniciada')}
