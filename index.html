@@ -560,9 +560,15 @@ render();renderSummary();renderParticipants();renderReceipts();
     const md=birthdayMonthDay(value);
     return md?`${md.slice(3,5)}-${md.slice(0,2)}`:'';
   }
+  // Unifica el campo actual y los nombres usados por versiones anteriores.
+  function participantBirthdayMonthDay(person){
+    if(!person)return '';
+    const raw=person.birthDate??person.birthday??person.cumpleanos??person.fechaNacimiento??'';
+    return birthdayMonthDay(raw);
+  }
   function birthdayPeople(){
     const now=new Date(); const mm=String(now.getMonth()+1).padStart(2,'0'), dd=String(now.getDate()).padStart(2,'0');
-    return (db.participants||[]).filter(p=>p.active!==false&&birthdayMonthDay(p.birthDate)===mm+'-'+dd);
+    return (db.participants||[]).filter(p=>p&&p.active!==false&&participantBirthdayMonthDay(p)===mm+'-'+dd);
   }
   function birthdayPhrase(person,category='auto'){
     const cats=category==='auto'?['bonita','divertida','corta']:[category];
@@ -579,13 +585,13 @@ render();renderSummary();renderParticipants();renderReceipts();
     $x('homeBirthdayCardBtn').onclick=()=>switchTab('calendario');
   }
   function renderBirthdayCardBuilder(){
-    const people=(db.participants||[]).filter(p=>p.active!==false&&birthdayMonthDay(p.birthDate));
+    const people=(db.participants||[]).filter(p=>p&&p.active!==false&&participantBirthdayMonthDay(p));
     const sel=$x('birthdayCardPerson'); if(!sel)return;
     const previous=sel.value;
     const monthNames=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-    people.sort((a,b)=>birthdayMonthDay(a.birthDate).localeCompare(birthdayMonthDay(b.birthDate)));
+    people.sort((a,b)=>participantBirthdayMonthDay(a).localeCompare(participantBirthdayMonthDay(b)));
     sel.innerHTML=people.map(p=>{
-      const md=birthdayMonthDay(p.birthDate),[month,day]=md.split('-');
+      const md=participantBirthdayMonthDay(p),[month,day]=md.split('-');
       return `<option value="${p.id}">${esc(p.name)} · ${Number(day)} de ${monthNames[Number(month)-1]}</option>`;
     }).join('')||'<option value="">No hay participantes con cumpleaños registrado</option>';
     if(people.some(p=>String(p.id)===previous))sel.value=previous;
@@ -680,8 +686,7 @@ render();renderSummary();renderParticipants();renderReceipts();
     // Leer el cumpleaños desde cualquiera de los nombres de campo usados por versiones anteriores.
     // birthdayMonthDay normaliza DD-MM y YYYY-MM-DD a MM-DD antes de crear el evento anual.
     const birthdays=(db.participants||[]).filter(p=>p&&p.active!==false).map(p=>{
-      const raw=p.birthDate??p.birthday??p.cumpleanos??p.fechaNacimiento??'';
-      const date=birthdayDateForYear(raw,year);
+      const date=birthdayDateForYear(participantBirthdayMonthDay(p),year);
       return date?{date,title:`🎂 Cumpleaños de ${p.name||'Participante'}`,type:'Cumpleaños',detail:'Cumpleaños anual',source:'birthday'}:null;
     }).filter(Boolean);
     const turns=db.cuchubalTurns.filter(x=>Number(x.year)===year).map(x=>{
@@ -933,4 +938,3 @@ render();renderSummary();renderParticipants();renderReceipts();
 </script>
 </body>
 </html>
-
