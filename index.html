@@ -317,21 +317,32 @@ async function receiptCanvas(p){
   return c;
 }
 function round(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+async function shareOrOpenPng(blob,filename,title){
+  if(!blob){alert('No se pudo generar la imagen. Intentá nuevamente.');return;}
+  const file=new File([blob],filename,{type:'image/png'});
+  // En iPhone, compartir el archivo permite elegir "Guardar imagen" en Fotos.
+  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+    try{
+      await navigator.share({files:[file],title:title||filename});
+      return;
+    }catch(err){
+      // Si la persona cerró el menú, no iniciar otra descarga inesperada.
+      if(err && err.name==='AbortError') return;
+    }
+  }
+  // Alternativa: abrir el PNG para que se mantenga pulsado y se guarde en Fotos.
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.target='_blank';a.rel='noopener';a.download=filename;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  alert('Se abrió o descargó la imagen. En iPhone, abrila, mantené pulsada la imagen y elegí “Guardar en Fotos” o usá Compartir > Guardar imagen.');
+}
 async function makeReceipt(p){
   let c=await receiptCanvas(p);
   c.toBlob(blob=>{
-    if(!blob){
-      alert('No se pudo generar la imagen del recibo.');
-      return;
-    }
-    let a=document.createElement('a');
-    let url=URL.createObjectURL(blob);
-    a.href=url;
-    a.download=p.receipt+'.png';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),3000);
+    if(!blob){alert('No se pudo generar la imagen del recibo.');return;}
+    shareOrOpenPng(blob,p.receipt+'.png','Comprobante '+p.receipt);
   },'image/png');
 }
 function editPayment(id){let p=db.payments.find(x=>x.id===id);if(!p||p.status==='anulado')return;switchTab(p.type);$('paymentEditId').value=p.id;$('person').value=p.person;$('event').value=p.event||'';$('amount').value=p.amount;$('date').value=p.date;$('note').value=p.note||'';$('quota').value=p.quota||'';$('paymentSave').textContent='Guardar corrección';$('paymentCancelEdit').classList.remove('hidden');$('paymentReset').classList.add('hidden');$('paymentEditHint').textContent='Editando recibo '+p.receipt+'. Al guardar, el movimiento conservará su número de recibo.';window.scrollTo({top:0,behavior:'smooth'})}
@@ -412,7 +423,7 @@ render();renderSummary();renderParticipants();renderReceipts();
       <p class="help">Elegí cualquier participante con cumpleaños registrado para preparar su tarjeta con el capibara y una frase especial, incluso con anticipación.</p>
       <div class="extra-grid"><div><label for="birthdayCardPerson">Cumpleañero/a</label><select id="birthdayCardPerson"></select></div><div><label for="birthdayCardPhrase">Frase</label><select id="birthdayCardPhrase"><option value="auto">Elegir frase automáticamente</option><option value="bonita">Bonita y original</option><option value="divertida">Divertida</option><option value="corta">Cortita</option></select></div></div>
       <div id="birthdayCardPreview" class="birthday-preview"></div>
-      <div class="extra-actions"><button type="button" class="primary" id="downloadBirthdayCard">🖼️ Descargar tarjetita PNG</button></div>
+      <div class="extra-actions"><button type="button" class="primary" id="downloadBirthdayCard">🖼️ Guardar tarjetita en Fotos</button></div>
     </div>
     <div class="extra-form">
       <h2>Agregar actividad al calendario</h2>
@@ -616,9 +627,8 @@ render();renderSummary();renderParticipants();renderReceipts();
       lines.slice(0,2).forEach((text,i)=>{
         ctx.fillText(text,561,1080+i*(phraseSize+14),maxWidth);
       });
-      const a=document.createElement('a');
-      a.download='Feliz-cumpleanos-'+p.name.trim().replace(/[^a-z0-9]+/gi,'-')+'.png';
-      a.href=canvas.toDataURL('image/png');a.click();
+      const filename='Feliz-cumpleanos-'+p.name.trim().replace(/[^a-z0-9]+/gi,'-')+'.png';
+      canvas.toBlob(blob=>shareOrOpenPng(blob,filename,'Tarjeta de cumpleaños de '+p.name),'image/png');
     };
     img.onerror=()=>alert('No se pudo cargar el diseño de la tarjeta. Intentá nuevamente.');
     img.src=BIRTHDAY_CARD_TEMPLATE;
