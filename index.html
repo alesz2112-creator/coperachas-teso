@@ -317,26 +317,44 @@ async function receiptCanvas(p){
   return c;
 }
 function round(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+function isAppleMobileDevice(){
+  const ua=navigator.userAgent||'';
+  return /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+}
+function updateImageSaveButtonLabel(){
+  const btn=document.getElementById('downloadBirthdayCard');
+  if(btn) btn.textContent=isAppleMobileDevice()?'🖼️ Guardar tarjetita en Fotos':'🖼️ Descargar tarjetita PNG';
+}
+updateImageSaveButtonLabel();
 async function shareOrOpenPng(blob,filename,title){
   if(!blob){alert('No se pudo generar la imagen. Intentá nuevamente.');return;}
-  const file=new File([blob],filename,{type:'image/png'});
-  // En iPhone, compartir el archivo permite elegir "Guardar imagen" en Fotos.
-  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
-    try{
-      await navigator.share({files:[file],title:title||filename});
-      return;
-    }catch(err){
-      // Si la persona cerró el menú, no iniciar otra descarga inesperada.
-      if(err && err.name==='AbortError') return;
-    }
-  }
-  // Alternativa: abrir el PNG para que se mantenga pulsado y se guarde en Fotos.
   const url=URL.createObjectURL(blob);
+  if(isAppleMobileDevice()){
+    const file=new File([blob],filename,{type:'image/png'});
+    // En iPhone/iPad, abrir el menú nativo para que la persona pueda guardar en Fotos.
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+      try{
+        await navigator.share({files:[file],title:title||filename});
+        return;
+      }catch(err){
+        // Si la persona cerró el menú, no iniciar otra descarga inesperada.
+        if(err && err.name==='AbortError') return;
+      }
+    }
+    // Respaldo para navegadores iOS que no admitan compartir archivos.
+    const a=document.createElement('a');
+    a.href=url;a.target='_blank';a.rel='noopener';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    alert('Abrí la imagen y tocá Compartir > Guardar imagen para guardarla en Fotos.');
+    return;
+  }
+  // En computadoras y otros dispositivos: descargar directamente, sin abrir Compartir.
   const a=document.createElement('a');
-  a.href=url;a.target='_blank';a.rel='noopener';a.download=filename;
+  a.href=url;a.download=filename;
   document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),60000);
-  alert('Se abrió o descargó la imagen. En iPhone, abrila, mantené pulsada la imagen y elegí “Guardar en Fotos” o usá Compartir > Guardar imagen.');
+  setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
 async function makeReceipt(p){
   let c=await receiptCanvas(p);
